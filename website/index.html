@@ -283,9 +283,7 @@
     .install-trigger:focus:not(:focus-visible),
     .github-link:focus:not(:focus-visible),
     .copy-btn:focus:not(:focus-visible),
-    .token-card:focus:not(:focus-visible),
-    .token-url-link:focus:not(:focus-visible),
-    .token-preview:focus:not(:focus-visible),
+    .token-card-src:focus:not(:focus-visible),
     .footer a:focus:not(:focus-visible) {
       outline: none;
     }
@@ -294,9 +292,7 @@
     .install-trigger:focus-visible,
     .github-link:focus-visible,
     .copy-btn:focus-visible,
-    .token-card:focus-visible,
-    .token-url-link:focus-visible,
-    .token-preview:focus-visible,
+    .token-card-src:focus-visible,
     .footer a:focus-visible {
       outline: 1px solid var(--ink);
       outline-offset: 2px;
@@ -705,49 +701,20 @@
       row-gap: 0;
     }
     .token-card {
-      appearance: none;
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      width: 100%;
       padding: 20px 0 12px;
-      background: none;
-      border: 0;
       border-top: 2px solid var(--border);
-      border-radius: 0;
-      font: inherit;
-      color: inherit;
-      text-align: left;
-      cursor: pointer;
-      transition: border-color 140ms ease;
-    }
-    .token-card:hover {
-      border-top-color: var(--ink);
-    }
-    .token-card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
     }
     .token-card-title {
       display: block;
+      margin: 0 0 16px;
       font-weight: 800;
       font-size: 1rem;
       letter-spacing: -0.015em;
       line-height: 1.25;
       color: var(--ink);
-    }
-    .token-card-arrow {
-      display: inline-flex;
-      flex-shrink: 0;
-      color: var(--muted);
-      transition: color 140ms ease, transform 140ms ease;
-    }
-    .token-card:hover .token-card-arrow {
-      color: var(--ink);
-      transform: translate(2px, -2px);
     }
     .token-card-pct {
       display: block;
@@ -769,96 +736,17 @@
       color: var(--ink);
       font-weight: 600;
     }
-    .token-modal-title-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-    #token-modal-title:focus {
-      outline: none;
-    }
-    .token-modal-body {
-      display: grid;
-      gap: 20px;
-    }
-    .token-modal-body > * {
-      min-width: 0;
-    }
-    .token-modal-body .install-cmd {
-      margin: 0;
-      width: 100%;
-      gap: 10px;
-    }
-    .token-modal-body .install-cmd code {
-      overflow-wrap: break-word;
-    }
-    .cmd-tok {
-      white-space: nowrap;
-    }
-    .token-field-label {
-      margin: 0 0 6px;
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .token-source-urls {
-      display: grid;
-      justify-items: start;
-      gap: 4px;
-      font-family: var(--font-mono);
-      font-size: var(--size-mono);
-      line-height: 1.5;
-      color: var(--muted);
-    }
-    .token-redirect-line {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-    .token-url-link {
-      color: var(--ink);
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      overflow-wrap: anywhere;
-      transition: opacity 120ms ease;
-    }
-    .token-url-link:hover {
-      opacity: 0.7;
-    }
-    .token-counts-value {
-      margin: 0;
-      font-family: var(--font-mono);
-      font-size: var(--size-mono);
-      color: var(--muted);
-    }
-    .token-counts-value strong {
-      color: var(--ink);
-      font-weight: 600;
-    }
-    .token-preview {
-      margin: 0;
-      padding: 14px 16px;
-      max-height: 204px;
-      overflow-y: auto;
-      background: var(--surface-code);
-      border: 0;
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      line-height: 1.55;
-      color: var(--ink);
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-    .token-provenance {
-      margin: 0;
+    .token-card-src {
+      align-self: flex-start;
+      margin-top: 6px;
       font-family: var(--font-mono);
       font-size: 0.75rem;
-      line-height: 1.5;
       color: var(--muted);
+      text-decoration: none;
+      transition: color 120ms ease;
+    }
+    .token-card-src:hover {
+      color: var(--ink);
     }
 
     @media (max-width: 780px) {
@@ -1196,137 +1084,31 @@
 
   <section class="band band-tokens" aria-label="Token savings">
     <div class="container">
-      <h2 class="section-title tokens-section-title">Less HTML, fewer input tokens</h2>
-      <p class="tokens-sub">Rendered HTML vs extracted Markdown (<code>o200k_base</code>, <code>--no-cache</code>).</p>
+      <h2 class="section-title tokens-section-title">Stop burning tokens on HTML</h2>
+      <p class="tokens-sub">Menus, scripts, and layout bloat raw HTML up to 50×. <code>snitchmd</code> feeds your agent only the content.</p>
       <div class="tokens-grid">
-        <button
-          type="button"
-          class="token-card"
-          aria-haspopup="dialog"
-          data-token-card="atlassian"
-          data-url="https://www.atlassian.com/agile/project-management/user-stories"
-          data-final-url="https://www.atlassian.com/agile/project-management/user-stories"
-        >
-          <span class="token-card-top">
-            <span class="token-card-title">Atlassian User Stories</span>
-            <span class="token-card-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M2.5 9.5L9.5 2.5M4 2.5h5.5V8"/></svg></span>
-          </span>
-          <span class="token-card-pct">−99.8%</span>
-          <span class="token-card-counts">1,038,415 → <strong>2,349</strong> tokens</span>
-        </button>
+        <div class="token-card">
+          <h3 class="token-card-title">GitHub</h3>
+          <span class="token-card-pct">−97.9%</span>
+          <span class="token-card-counts">356,359 → <strong>7,379</strong> tokens</span>
+          <a class="token-card-src" href="https://github.com/oven-sh/bun" target="_blank" rel="noopener noreferrer">github.com/oven-sh/bun</a>
+        </div>
 
-        <button
-          type="button"
-          class="token-card"
-          aria-haspopup="dialog"
-          data-token-card="openai"
-          data-url="https://openai.com/api/pricing/"
-          data-final-url="https://openai.com/business/pricing/#api"
-        >
-          <span class="token-card-top">
-            <span class="token-card-title">OpenAI Pricing</span>
-            <span class="token-card-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M2.5 9.5L9.5 2.5M4 2.5h5.5V8"/></svg></span>
-          </span>
-          <span class="token-card-pct">−98.8%</span>
-          <span class="token-card-counts">175,467 → <strong>2,160</strong> tokens</span>
-        </button>
-
-        <button
-          type="button"
-          class="token-card"
-          aria-haspopup="dialog"
-          data-token-card="apple"
-          data-url="https://developer.apple.com/design/human-interface-guidelines/sheets"
-          data-final-url="https://developer.apple.com/design/human-interface-guidelines/sheets"
-        >
-          <span class="token-card-top">
-            <span class="token-card-title">Apple HIG: Sheets</span>
-            <span class="token-card-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M2.5 9.5L9.5 2.5M4 2.5h5.5V8"/></svg></span>
-          </span>
+        <div class="token-card">
+          <h3 class="token-card-title">Node.js Docs</h3>
           <span class="token-card-pct">−97.0%</span>
-          <span class="token-card-counts">87,634 → <strong>2,588</strong> tokens</span>
-        </button>
+          <span class="token-card-counts">32,710 → <strong>990</strong> tokens</span>
+          <a class="token-card-src" href="https://nodejs.org/en/learn/getting-started/introduction-to-nodejs" target="_blank" rel="noopener noreferrer">nodejs.org · Introduction</a>
+        </div>
+
+        <div class="token-card">
+          <h3 class="token-card-title">Wikipedia</h3>
+          <span class="token-card-pct">−93.1%</span>
+          <span class="token-card-counts">171,784 → <strong>11,920</strong> tokens</span>
+          <a class="token-card-src" href="https://en.wikipedia.org/wiki/Markdown" target="_blank" rel="noopener noreferrer">wikipedia.org · Markdown</a>
+        </div>
       </div>
     </div>
-
-    <dialog class="modal" id="token-modal" aria-labelledby="token-modal-title">
-      <div class="modal-head">
-        <div class="token-modal-title-wrap">
-          <h2 class="section-title" id="token-modal-title" tabindex="-1">Token savings</h2>
-          <span class="demo-tokens-hl" id="token-modal-pct"></span>
-        </div>
-        <button class="modal-close" type="button" id="close-token-modal" aria-label="Close">
-          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" aria-hidden="true">
-            <path d="M3 3l10 10M13 3L3 13"/>
-          </svg>
-        </button>
-      </div>
-      <div class="token-modal-body">
-        <div>
-          <p class="token-field-label">Source</p>
-          <div class="token-source-urls">
-            <a class="token-url-link" id="token-modal-url" href="#" target="_blank" rel="noopener noreferrer"></a>
-            <div class="token-redirect-line" id="token-modal-redirect-row" hidden>Redirects to <a class="token-url-link" id="token-modal-final-url" href="#" target="_blank" rel="noopener noreferrer"></a></div>
-          </div>
-        </div>
-        <div>
-          <p class="token-field-label">Rendered HTML → Markdown</p>
-          <p class="token-counts-value" id="token-modal-counts"></p>
-        </div>
-        <div>
-          <p class="token-field-label" id="token-modal-preview-label">Extracted Markdown preview</p>
-          <pre class="token-preview" id="token-modal-preview" role="region" aria-labelledby="token-modal-preview-label" tabindex="0"></pre>
-        </div>
-        <div>
-          <p class="token-field-label">Reproduce</p>
-          <div class="install-cmd">
-            <span class="install-cmd-text"><span class="prompt" aria-hidden="true">$</span><code id="token-modal-cmd"></code></span>
-            <button class="copy-btn" type="button" id="token-modal-copy" aria-label="Copy command" data-copy="">
-              <svg class="icon-copy" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                <rect x="5.5" y="5.5" width="8" height="8"></rect>
-                <path d="M10.5 5.5V2.5H2.5V10.5H5.5"></path>
-              </svg>
-              <svg class="icon-check" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true">
-                <path d="M2.5 8.5l4 4L13.5 4.5"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <p class="token-provenance">Measured 2026-11-29 · snitchmd 2.2.0 (Lightpanda 1.1.0-dev.1+da211a6) · tiktoken o200k_base</p>
-      </div>
-    </dialog>
-
-    <script type="text/plain" id="tpl-atlassian">A user story is the smallest unit of work in an Agile framework. It’s an end goal, not a feature, expressed from the software user’s perspective.
-
-A user story is an informal, general description of a software feature written from the end user's or customer's perspective. The purpose of a user story is to articulate how a piece of work will deliver a particular value back to the customer.
-
-Note that "customers" don't have to be external end users in the traditional sense. They can also be internal customers or colleagues within your organization who depend on your team.</script>
-    <script type="text/plain" id="tpl-openai">## Powered by our frontier models
-
-Our industry-leading models deliver advanced intelligence and multimodal capabilities.
-
-## GPT-6.2 Astra
-
-Our most capable model for your hardest projects, from start to finish.
-
-### Price
-
-Input:$8.00 / 1M tokensCached input:$0.40 / 1M tokensOutput:$40.00 / 1M tokens
-
-## GPT-6.2 Sol
-
-Our go-to model for everyday work, from coding to powering agents at scale.
-
-### Price
-
-Input:$2.00 / 1M tokensCached input:$0.10 / 1M tokensOutput:$10.00 / 1M tokens</script>
-    <script type="text/plain" id="tpl-apple"># Sheets
-
-A sheet helps people perform a scoped task that’s closely related to their current context.A sheet is useful for requesting specific information from people or presenting a simple task that they can complete before returning to the parent view. For example, a sheet might let people supply information needed to complete an action, such as attaching a file or choosing a location to save it.
-
-## [Anatomy](/design/human-interface-guidelines/sheets#Anatomy)
-
-In macOS, tvOS, visionOS, and watchOS, a sheet is always *modal*. A modal sheet presents a targeted experience that prevents people from interacting with the parent view until they dismiss the sheet (for more on modal presentation, see [Modality](/design/human-interface-guidelines/modality)).</script>
   </section>
 
   <section class="band" aria-label="Usage">
@@ -1502,92 +1284,6 @@ The first step is to decide what to work on<span class="tok-dim">...</span></pre
       closeBtn?.addEventListener("click", () => modal.close());
       modal.addEventListener("click", (event) => {
         if (event.target === modal) modal.close();
-      });
-    })();
-
-    (() => {
-      const modal = document.getElementById("token-modal");
-      const cards = document.querySelectorAll("[data-token-card]");
-      const closeBtn = document.getElementById("close-token-modal");
-      const titleEl = document.getElementById("token-modal-title");
-      const pctEl = document.getElementById("token-modal-pct");
-      const urlEl = document.getElementById("token-modal-url");
-      const redirectRow = document.getElementById("token-modal-redirect-row");
-      const finalUrlEl = document.getElementById("token-modal-final-url");
-      const countsEl = document.getElementById("token-modal-counts");
-      const previewEl = document.getElementById("token-modal-preview");
-      const cmdEl = document.getElementById("token-modal-cmd");
-      const copyBtn = document.getElementById("token-modal-copy");
-      const status = document.getElementById("copy-status");
-      if (!modal || !cards.length) return;
-
-      let backdropDown = false;
-
-      cards.forEach((card) => {
-        card.addEventListener("click", () => {
-          const slug = card.dataset.tokenCard;
-          const url = card.dataset.url || "";
-          const finalUrl = card.dataset.finalUrl || url;
-          const title = card.querySelector(".token-card-title")?.textContent.trim() || "";
-          const countsNode = card.querySelector(".token-card-counts");
-          const pct = card.querySelector(".token-card-pct")?.textContent.trim() || "";
-          const tpl = document.getElementById("tpl-" + slug);
-          const cmd = "snitchmd --no-cache --json --html-output page.html " + url;
-
-          titleEl.textContent = title;
-          pctEl.textContent = pct;
-          urlEl.textContent = url;
-          urlEl.href = url;
-          if (finalUrl && finalUrl !== url) {
-            finalUrlEl.textContent = finalUrl;
-            finalUrlEl.href = finalUrl;
-            redirectRow.hidden = false;
-          } else {
-            finalUrlEl.textContent = "";
-            finalUrlEl.removeAttribute("href");
-            redirectRow.hidden = true;
-          }
-          countsEl.replaceChildren(...(countsNode ? Array.from(countsNode.childNodes, (n) => n.cloneNode(true)) : []));
-          previewEl.textContent = tpl ? tpl.textContent.trim() : "";
-          cmdEl.replaceChildren();
-          ["snitchmd", "--no-cache", "--json", "--html-output", "page.html"].forEach((part) => {
-            const tok = document.createElement("span");
-            tok.className = "cmd-tok";
-            tok.textContent = part;
-            cmdEl.append(tok, " ");
-          });
-          cmdEl.append(url);
-          copyBtn.dataset.copy = cmd;
-          clearTimeout(copyBtn._copyTimer);
-          delete copyBtn.dataset.copied;
-          copyBtn.setAttribute("aria-label", "Copy command");
-          if (status && status.textContent === "Copied") status.textContent = "";
-
-          backdropDown = false;
-          modal.showModal();
-          titleEl.focus({ preventScroll: true });
-          previewEl.scrollTop = 0;
-          modal.scrollTop = 0;
-        });
-      });
-
-      closeBtn?.addEventListener("click", () => modal.close());
-      modal.addEventListener("mousedown", (event) => {
-        if (event.target !== modal) {
-          backdropDown = false;
-          return;
-        }
-        const rect = modal.getBoundingClientRect();
-        backdropDown = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
-      });
-      modal.addEventListener("click", (event) => {
-        const wasBackdropDown = backdropDown;
-        backdropDown = false;
-        if (!wasBackdropDown || event.detail === 0 || event.target !== modal) return;
-        const rect = modal.getBoundingClientRect();
-        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
-          modal.close();
-        }
       });
     })();
 
