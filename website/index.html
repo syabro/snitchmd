@@ -652,24 +652,47 @@
     /* Token savings */
     .demo-tokens {
       margin: 16px 0 0;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      gap: 4px;
       font-family: var(--font-mono);
       font-size: var(--size-mono);
       line-height: 1.5;
       color: var(--muted);
     }
-    .demo-tokens strong {
+    .demo-tokens-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .demo-tokens-main strong {
       color: var(--ink);
       font-weight: 600;
     }
-    .band-tokens {
-      border-bottom: 1px solid var(--border);
+    .demo-tokens-hl {
+      background: var(--ink);
+      color: var(--bg);
+      padding: 1px 6px;
+      font-family: var(--font-mono);
+      font-size: var(--size-mono);
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .demo-tokens-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .band.band-tokens {
+      padding-bottom: 32px;
     }
     .tokens-section-title {
       text-align: center;
       margin-bottom: 10px;
     }
     .tokens-sub {
-      margin: 0 0 36px;
+      margin: 0 0 44px;
       text-align: center;
       font-size: var(--size-body);
       line-height: 1.5;
@@ -678,79 +701,123 @@
     .tokens-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 20px;
+      column-gap: 48px;
+      row-gap: 0;
     }
     .token-card {
       appearance: none;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: 6px;
+      align-items: stretch;
       width: 100%;
-      padding: 20px;
-      background: var(--surface-code);
-      border: 1px solid var(--border);
+      padding: 20px 0 12px;
+      background: none;
+      border: 0;
+      border-top: 2px solid var(--border);
       border-radius: 0;
       font: inherit;
       color: inherit;
       text-align: left;
       cursor: pointer;
-      transition: border-color 120ms ease;
+      transition: border-color 140ms ease;
     }
     .token-card:hover {
-      border-color: var(--ink);
+      border-top-color: var(--ink);
     }
-    .token-card-pct {
-      display: block;
-      margin-bottom: 4px;
-      font-weight: 800;
-      font-size: clamp(2.1rem, 3.8vw, 3rem);
-      letter-spacing: -0.04em;
-      line-height: 1;
-      color: var(--ink);
+    .token-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
     }
     .token-card-title {
       display: block;
       font-weight: 800;
-      font-size: 1.05rem;
+      font-size: 1rem;
       letter-spacing: -0.015em;
       line-height: 1.25;
       color: var(--ink);
     }
+    .token-card-arrow {
+      display: inline-flex;
+      flex-shrink: 0;
+      color: var(--muted);
+      transition: color 140ms ease, transform 140ms ease;
+    }
+    .token-card:hover .token-card-arrow {
+      color: var(--ink);
+      transform: translate(2px, -2px);
+    }
+    .token-card-pct {
+      display: block;
+      font-weight: 800;
+      font-size: clamp(2.85rem, 5.2vw, 4.1rem);
+      letter-spacing: -0.045em;
+      line-height: 0.94;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
     .token-card-counts {
       display: block;
+      margin-top: 14px;
       font-family: var(--font-mono);
       font-size: var(--size-mono);
       color: var(--muted);
     }
-    .token-card-cta {
-      display: block;
-      margin-top: auto;
-      padding-top: 10px;
-      font-family: var(--font-mono);
-      font-size: var(--size-mono);
-      font-weight: 600;
+    .token-card-counts strong {
       color: var(--ink);
+      font-weight: 600;
+    }
+    .token-modal-title-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    #token-modal-title:focus {
+      outline: none;
     }
     .token-modal-body {
       display: grid;
       gap: 20px;
     }
+    .token-modal-body > * {
+      min-width: 0;
+    }
     .token-modal-body .install-cmd {
       margin: 0;
       width: 100%;
+      gap: 10px;
     }
-    .token-meta-list {
+    .token-modal-body .install-cmd code {
+      overflow-wrap: break-word;
+    }
+    .cmd-tok {
+      white-space: nowrap;
+    }
+    .token-field-label {
+      margin: 0 0 6px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .token-source-urls {
       display: grid;
-      gap: 6px;
+      justify-items: start;
+      gap: 4px;
       font-family: var(--font-mono);
       font-size: var(--size-mono);
       line-height: 1.5;
       color: var(--muted);
     }
-    .token-meta-list strong {
-      color: var(--ink);
-      font-weight: 600;
+    .token-redirect-line {
+      font-size: 0.75rem;
+      color: var(--muted);
     }
     .token-url-link {
       color: var(--ink);
@@ -762,19 +829,23 @@
     .token-url-link:hover {
       opacity: 0.7;
     }
-    .token-preview-label {
-      margin: 0 0 8px;
+    .token-counts-value {
+      margin: 0;
       font-family: var(--font-mono);
       font-size: var(--size-mono);
-      font-weight: 600;
+      color: var(--muted);
+    }
+    .token-counts-value strong {
       color: var(--ink);
+      font-weight: 600;
     }
     .token-preview {
       margin: 0;
       padding: 14px 16px;
-      max-height: 220px;
+      max-height: 204px;
       overflow-y: auto;
       background: var(--surface-code);
+      border: 0;
       font-family: var(--font-mono);
       font-size: 0.78rem;
       line-height: 1.55;
@@ -790,10 +861,22 @@
       color: var(--muted);
     }
 
-    @media (max-width: 820px) {
+    @media (max-width: 780px) {
+      .band.band-tokens {
+        padding-bottom: 24px;
+      }
+      .tokens-sub {
+        margin-bottom: 32px;
+      }
       .tokens-grid {
         grid-template-columns: 1fr;
-        gap: 16px;
+      }
+      .token-card {
+        padding: 22px 0;
+        border-top-width: 1px;
+      }
+      .token-card:last-child {
+        border-bottom: 1px solid var(--border);
       }
     }
 
@@ -1063,7 +1146,13 @@
 <span class="tok-bold">#include</span> &lt;<span class="tok-ink">ctime</span>&gt;
 <span class="tok-bold">#include</span> &lt;<span class="tok-ink">iostream</span>&gt;
 <span class="tok-bold">int</span> <span class="tok-ink">main</span>() {</pre>
-        <p class="demo-tokens">Rendered HTML → Markdown: <strong>473,930 → 24,808</strong> tokens (<strong>−94.8%</strong>, <code>o200k_base</code>)</p>
+        <div class="demo-tokens">
+          <div class="demo-tokens-main">
+            <span class="demo-tokens-hl">−94.8%</span>
+            <span>473,930 → <strong>24,808</strong> tokens</span>
+          </div>
+          <div class="demo-tokens-sub">Rendered HTML → Markdown · <code>o200k_base</code></div>
+        </div>
       </div>
     </section>
 
@@ -1108,7 +1197,7 @@
   <section class="band band-tokens" aria-label="Token savings">
     <div class="container">
       <h2 class="section-title tokens-section-title">Less HTML, fewer input tokens</h2>
-      <p class="tokens-sub">Rendered HTML vs extracted Markdown (<code>o200k_base</code>, <code>--no-cache</code>). Select a page to inspect.</p>
+      <p class="tokens-sub">Rendered HTML vs extracted Markdown (<code>o200k_base</code>, <code>--no-cache</code>).</p>
       <div class="tokens-grid">
         <button
           type="button"
@@ -1118,10 +1207,12 @@
           data-url="https://www.atlassian.com/agile/project-management/user-stories"
           data-final-url="https://www.atlassian.com/agile/project-management/user-stories"
         >
+          <span class="token-card-top">
+            <span class="token-card-title">Atlassian User Stories</span>
+            <span class="token-card-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M2.5 9.5L9.5 2.5M4 2.5h5.5V8"/></svg></span>
+          </span>
           <span class="token-card-pct">−99.8%</span>
-          <span class="token-card-title">Atlassian User Stories</span>
-          <span class="token-card-counts">1,038,415 → 2,349 tokens</span>
-          <span class="token-card-cta">Inspect <span aria-hidden="true">→</span></span>
+          <span class="token-card-counts">1,038,415 → <strong>2,349</strong> tokens</span>
         </button>
 
         <button
@@ -1132,10 +1223,12 @@
           data-url="https://openai.com/api/pricing/"
           data-final-url="https://openai.com/business/pricing/#api"
         >
+          <span class="token-card-top">
+            <span class="token-card-title">OpenAI Pricing</span>
+            <span class="token-card-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M2.5 9.5L9.5 2.5M4 2.5h5.5V8"/></svg></span>
+          </span>
           <span class="token-card-pct">−98.8%</span>
-          <span class="token-card-title">OpenAI Pricing</span>
-          <span class="token-card-counts">175,467 → 2,160 tokens</span>
-          <span class="token-card-cta">Inspect <span aria-hidden="true">→</span></span>
+          <span class="token-card-counts">175,467 → <strong>2,160</strong> tokens</span>
         </button>
 
         <button
@@ -1146,17 +1239,22 @@
           data-url="https://developer.apple.com/design/human-interface-guidelines/sheets"
           data-final-url="https://developer.apple.com/design/human-interface-guidelines/sheets"
         >
+          <span class="token-card-top">
+            <span class="token-card-title">Apple HIG: Sheets</span>
+            <span class="token-card-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M2.5 9.5L9.5 2.5M4 2.5h5.5V8"/></svg></span>
+          </span>
           <span class="token-card-pct">−97.0%</span>
-          <span class="token-card-title">Apple HIG: Sheets</span>
-          <span class="token-card-counts">87,634 → 2,588 tokens</span>
-          <span class="token-card-cta">Inspect <span aria-hidden="true">→</span></span>
+          <span class="token-card-counts">87,634 → <strong>2,588</strong> tokens</span>
         </button>
       </div>
     </div>
 
     <dialog class="modal" id="token-modal" aria-labelledby="token-modal-title">
       <div class="modal-head">
-        <h2 class="section-title" id="token-modal-title">Token savings</h2>
+        <div class="token-modal-title-wrap">
+          <h2 class="section-title" id="token-modal-title" tabindex="-1">Token savings</h2>
+          <span class="demo-tokens-hl" id="token-modal-pct"></span>
+        </div>
         <button class="modal-close" type="button" id="close-token-modal" aria-label="Close">
           <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" aria-hidden="true">
             <path d="M3 3l10 10M13 3L3 13"/>
@@ -1164,16 +1262,23 @@
         </button>
       </div>
       <div class="token-modal-body">
-        <div class="token-meta-list">
-          <div><strong>URL:</strong> <a class="token-url-link" id="token-modal-url" href="#" target="_blank" rel="noopener noreferrer"></a></div>
-          <div id="token-modal-redirect-row" hidden><strong>Redirects to:</strong> <a class="token-url-link" id="token-modal-final-url" href="#" target="_blank" rel="noopener noreferrer"></a></div>
-          <div><strong>Rendered HTML → Markdown:</strong> <strong id="token-modal-counts"></strong></div>
+        <div>
+          <p class="token-field-label">Source</p>
+          <div class="token-source-urls">
+            <a class="token-url-link" id="token-modal-url" href="#" target="_blank" rel="noopener noreferrer"></a>
+            <div class="token-redirect-line" id="token-modal-redirect-row" hidden>Redirects to <a class="token-url-link" id="token-modal-final-url" href="#" target="_blank" rel="noopener noreferrer"></a></div>
+          </div>
         </div>
         <div>
-          <p class="token-preview-label" id="token-modal-preview-label">Extracted Markdown preview</p>
+          <p class="token-field-label">Rendered HTML → Markdown</p>
+          <p class="token-counts-value" id="token-modal-counts"></p>
+        </div>
+        <div>
+          <p class="token-field-label" id="token-modal-preview-label">Extracted Markdown preview</p>
           <pre class="token-preview" id="token-modal-preview" role="region" aria-labelledby="token-modal-preview-label" tabindex="0"></pre>
         </div>
         <div>
+          <p class="token-field-label">Reproduce</p>
           <div class="install-cmd">
             <span class="install-cmd-text"><span class="prompt" aria-hidden="true">$</span><code id="token-modal-cmd"></code></span>
             <button class="copy-btn" type="button" id="token-modal-copy" aria-label="Copy command" data-copy="">
@@ -1405,6 +1510,7 @@ The first step is to decide what to work on<span class="tok-dim">...</span></pre
       const cards = document.querySelectorAll("[data-token-card]");
       const closeBtn = document.getElementById("close-token-modal");
       const titleEl = document.getElementById("token-modal-title");
+      const pctEl = document.getElementById("token-modal-pct");
       const urlEl = document.getElementById("token-modal-url");
       const redirectRow = document.getElementById("token-modal-redirect-row");
       const finalUrlEl = document.getElementById("token-modal-final-url");
@@ -1423,12 +1529,13 @@ The first step is to decide what to work on<span class="tok-dim">...</span></pre
           const url = card.dataset.url || "";
           const finalUrl = card.dataset.finalUrl || url;
           const title = card.querySelector(".token-card-title")?.textContent.trim() || "";
-          const counts = card.querySelector(".token-card-counts")?.textContent.trim() || "";
+          const countsNode = card.querySelector(".token-card-counts");
           const pct = card.querySelector(".token-card-pct")?.textContent.trim() || "";
           const tpl = document.getElementById("tpl-" + slug);
           const cmd = "snitchmd --no-cache --json --html-output page.html " + url;
 
           titleEl.textContent = title;
+          pctEl.textContent = pct;
           urlEl.textContent = url;
           urlEl.href = url;
           if (finalUrl && finalUrl !== url) {
@@ -1440,9 +1547,16 @@ The first step is to decide what to work on<span class="tok-dim">...</span></pre
             finalUrlEl.removeAttribute("href");
             redirectRow.hidden = true;
           }
-          countsEl.textContent = counts + " (" + pct + ")";
+          countsEl.replaceChildren(...(countsNode ? Array.from(countsNode.childNodes, (n) => n.cloneNode(true)) : []));
           previewEl.textContent = tpl ? tpl.textContent.trim() : "";
-          cmdEl.textContent = cmd;
+          cmdEl.replaceChildren();
+          ["snitchmd", "--no-cache", "--json", "--html-output", "page.html"].forEach((part) => {
+            const tok = document.createElement("span");
+            tok.className = "cmd-tok";
+            tok.textContent = part;
+            cmdEl.append(tok, " ");
+          });
+          cmdEl.append(url);
           copyBtn.dataset.copy = cmd;
           clearTimeout(copyBtn._copyTimer);
           delete copyBtn.dataset.copied;
@@ -1451,6 +1565,7 @@ The first step is to decide what to work on<span class="tok-dim">...</span></pre
 
           backdropDown = false;
           modal.showModal();
+          titleEl.focus({ preventScroll: true });
           previewEl.scrollTop = 0;
           modal.scrollTop = 0;
         });
