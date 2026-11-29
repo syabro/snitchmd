@@ -198,7 +198,7 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
 
 # Tasks
 
-- [ ] SMD-002 Log in once and fetch auth-walled pages		#auth !high
+- [ ] DSG-002 Log in once and fetch auth-walled pages		#auth !high
   Pages behind a login (X, LinkedIn, Patreon, Substack paywalls) come back with their content.
 
   `--cookie` and `--cookie-jar` already load and save cookies, but snitchmd has no window to log in

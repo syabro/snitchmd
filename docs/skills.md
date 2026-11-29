@@ -20,3 +20,10 @@
   The landing page tells Claude Code users how to use the skill without promising a manual slash command.
 
   DoD: replace the landing page’s `/snitchmd` wording with a concrete example: ask Claude Code to read a web page, and it can select the `snitchmd` skill automatically. With `user-invocable: false`, `/snitchmd` is not a manual slash command. No flag change is required.
+
+- [ ] SKL-021 Update the stale Docker skill page on `skills.sh`
+  The `skills.sh` catalog entry matches the current single-binary setup in `skills/snitchmd/SKILL.md`.
+
+  `https://www.skills.sh/syabro/snitchmd/snitchmd` displays a cached `v1` `SKILL.md` describing the retired Docker + CloakBrowser pipeline. Check how `skills.sh` refreshes indexed repositories (for example via `npx skills add https://github.com/syabro/snitchmd --skill snitchmd` or upstream support) and refresh the listing.
+
+  DoD: `https://www.skills.sh/syabro/snitchmd/snitchmd` displays current `skills/snitchmd/SKILL.md` without Docker or CloakBrowser references, or documents the upstream blocker if `skills.sh` does not re-fetch updated skills.
