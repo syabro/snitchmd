@@ -12,8 +12,9 @@ and the project uses [SemVer](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - `snitchmd URL` returns once the load event fires and the requests and short timers started by
-  page load finish (`--wait-until settled`), instead of waiting up to 30 s. With `--script` or
-  `--script-file`, fetch still defaults to `done`.
+  page load finish (`--wait-until settled`), instead of waiting up to 30 s. A bot challenge page
+  (Cloudflare, AWS WAF, Vercel, or any 403/429) is waited out until its JS reaches the real page.
+  With `--script` or `--script-file`, fetch still defaults to `done`.
 
 ### Fixed
 
