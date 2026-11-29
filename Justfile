@@ -21,7 +21,8 @@ patch:
 
 # Build 3rdparty/lightpanda as edited into dist/snitchmd.
 dev:
-    cd {{lightpanda}} && make download-v8 && make build
+    cd {{lightpanda}} && make download-v8 && make build-dev
+    mkdir -p dist
     cp {{lightpanda}}/zig-out/bin/lightpanda dist/snitchmd
 
 # Run Lightpanda's tests in 3rdparty/lightpanda; an argument filters by test name.

@@ -11,10 +11,14 @@ A no-change rebuild does not measure LLVM optimization time after a browser sour
 
   DoD: record elapsed time, step timings, and cache hits for both runs. Repeat the measurement after switching the dev build path.
 
-- [ ] BLD-013 Use `make build-dev` for `just dev`
+- [x] BLD-013 Use `make build-dev` for `just dev`
   Local development uses the dev build while releases keep the optimized build.
 
   DoD: a clean checkout with build dependencies installed produces a working `dist/snitchmd` through `just dev` without relying on a snapshot from an earlier build. The release build remains unchanged.
+
+  **Implemented:**
+  - `just dev` builds the debug executable without generating a V8 snapshot.
+  - The recipe creates `dist/` when needed and writes `dist/snitchmd` there.
 
 - [x] BLD-014 Respect the Zig cache directory set by CI
   CI builds write to the cache that `setup-zig` saves; local builds keep their fallback.
