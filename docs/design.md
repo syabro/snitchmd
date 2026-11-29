@@ -209,7 +209,7 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   DoD: a documented way to log in to a site once, after which `snitchmd --cookie <file> URL` returns
   the logged-in page.
 
-- [ ] DSG-024 Wait 30 s only on bot challenges in CLI fetch		#cli !high
+- [x] DSG-024 Wait 30 s only on bot challenges in CLI fetch		#cli !high
   Ordinary pages finish in `snitchmd URL` as soon as they settle, while bot-challenge pages still get the full 30 s window to pass.
 
   `patches/lightpanda.patch` currently sets `--wait-ms` to `30_000` globally with `--wait-until done`. Any normal site that keeps background JS timers, keepalive requests, or WebSockets open (for example GitHub, Wikipedia, IMDb, Docker Docs) finishes loading in under a second and then waits out the full 30 s cap.
