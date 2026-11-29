@@ -141,7 +141,7 @@ network fetching.
 
 # Tasks
 
-- [ ] SIT-010 X profile posts in the Markdown		#extraction
+- [ ] SIT-010 Extract X profile posts in the Markdown		#extraction
   `snitchmd https://x.com/<user>` returns the profile's posts as the main content.
 
   On https://x.com/can1357 the page has the posts (`--dump markdown_full`), but rs-trafilatura
@@ -151,7 +151,7 @@ network fetching.
 
   DoD: `snitchmd https://x.com/can1357` returns the pinned and recent posts.
 
-- [ ] SIT-011 Facebook page posts in the Markdown		#extraction
+- [ ] SIT-011 Extract Facebook page posts in the Markdown		#extraction
   `snitchmd https://www.facebook.com/<page>` returns the page's posts as the main content.
 
   On https://www.facebook.com/facebook the page has the posts (`--dump markdown_full`), but
@@ -161,7 +161,7 @@ network fetching.
 
   DoD: `snitchmd https://www.facebook.com/facebook` returns the page's posts.
 
-- [ ] SIT-020 Per-site extraction rules for content selectors, waits, and cleanup		#extraction
+- [ ] SIT-020 Add per-site extraction rules for content selectors, waits, and cleanup		#extraction
   Pages needing custom selectors, waits, or cleanup return clean content from a plain `snitchmd <url>` call.
 
   Default `rs-trafilatura` extraction misses delayed content or keeps inline promo links on some sites: on `https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` it returns the post body without comments and keeps `alb.reddit.com` promoted tracking links.
