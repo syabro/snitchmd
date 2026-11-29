@@ -28,6 +28,10 @@ dev:
 test filter="":
     cd {{lightpanda}} && make test F="{{filter}}"
 
+# Fetch every site from tests/sites.txt with dist/snitchmd (or $SNITCHMD); needs network.
+test-sites:
+    bats tests/sites.bats
+
 # Tag VERSION and push it; GitHub Actions builds the binaries and publishes the release.
 release version:
     @test -z "$(git status --porcelain --untracked-files=no)" || (echo "Working tree must be clean before release" >&2; exit 1)
