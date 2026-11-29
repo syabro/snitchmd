@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="${BUILD_DIR:-$ROOT/build}"
 
 mkdir -p "$BUILD/dl"
-export ZIG_GLOBAL_CACHE_DIR="$BUILD/zig-global"
+export ZIG_GLOBAL_CACHE_DIR="${ZIG_GLOBAL_CACHE_DIR:-$BUILD/zig-global}"
 
 # Checks out <url> at <rev> into $BUILD/<name>, discarding earlier patches;
 # keeps ignored files (build caches).

@@ -16,7 +16,7 @@ A no-change rebuild does not measure LLVM optimization time after a browser sour
 
   DoD: a clean checkout with build dependencies installed produces a working `dist/snitchmd` through `just dev` without relying on a snapshot from an earlier build. The release build remains unchanged.
 
-- [ ] BLD-014 Respect the Zig cache directory set by CI
+- [x] BLD-014 Respect the Zig cache directory set by CI
   CI builds write to the cache that `setup-zig` saves; local builds keep their fallback.
 
   Use `export ZIG_GLOBAL_CACHE_DIR="${ZIG_GLOBAL_CACHE_DIR:-$BUILD/zig-global}"` in `scripts/build.sh`.
