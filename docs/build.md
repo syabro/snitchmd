@@ -40,3 +40,5 @@ A no-change rebuild does not measure LLVM optimization time after a browser sour
   Check the pinned `setup-zig` action’s size limit and cleanup logs before changing the limit; eviction has not been confirmed.
 
   DoD: a second CI run restores the V8 archive from `.lp-cache` without downloading it again. Record the configured Zig cache limit and what the logs show about eviction.
+
+  `setup-zig` uses its default 2048 MiB limit. The [v2.2.0 macOS arm64 build](https://github.com/syabro/snitchmd/actions/runs/45801300272/job/139844895908) checked the Zig cache size and saved it. That run predates BLD-014, when the compiler wrote to a different directory.
