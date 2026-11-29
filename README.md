@@ -74,6 +74,15 @@ A successful Markdown fetch is cached on disk by URL and options, so repeat call
 - `--json`, `--no-cache`, `--html-output`, and `--dump-max-bytes` do not alter the cache key.
 - Refresh one URL with `--no-cache`; wipe everything with `rm -rf ~/.cache/snitchmd`.
 
+## Troubleshooting
+
+- Exit 2 or a near-empty result: `--wait-selector` for the content element, or a larger `--wait-ms`.
+- Content behind a "Show more" button: `--script "document.querySelector('button.more').click()"`.
+- Wrong block extracted: `--dump-selector` with the article's CSS selector, or `--dump markdown_full` for the whole page (needed on X profiles and Facebook pages).
+- Too much boilerplate: `--favor-precision`.
+- Content missing: `--favor-recall`.
+- Stale result: `--no-cache`.
+
 ## How it works
 
 Built on [Lightpanda](https://github.com/lightpanda-io/browser) with patches baked into the binary:
