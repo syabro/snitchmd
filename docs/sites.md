@@ -164,6 +164,8 @@ network fetching.
 - [ ] SIT-020 Add per-site extraction rules for content selectors, waits, and cleanup		#extraction
   Pages needing custom selectors, waits, or cleanup return clean content from a plain `snitchmd <url>` call.
 
+  Reddit feed regression: on `https://www.reddit.com/r/programming/`, `settled` captured only the 3 initial posts before the next batch loaded. In an uncached comparison with the same 12 s limit, `done` captured 227 posts after 9 feed requests.
+
   Default `rs-trafilatura` extraction misses delayed content or keeps inline promo links on some sites: on `https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` it returns the post body without comments and keeps `alb.reddit.com` promoted tracking links.
   Add built-in per-site rules matched by URL host/path to configure wait targets, content selectors, and element/link cleanup before Markdown extraction. Explicit CLI flags (`--dump-selector`, `--wait-selector`, `--dump markdown_full`) must override built-in site rules, and the disk cache key salt (`snitchmd-cache-1`) must advance when built-in rules change so stale cached entries are not served.
 
