@@ -4,5 +4,6 @@ tmp/
 /build/
 /3rdparty/
 /dist/
+/docs/local/
 .local/
 .DS_Store
