@@ -167,7 +167,7 @@ network fetching.
   Reddit feed regression: on `https://www.reddit.com/r/programming/`, `settled` captured only the 3 initial posts before the next batch loaded. In an uncached comparison with the same 12 s limit, `done` captured 227 posts after 9 feed requests.
 
   Default `rs-trafilatura` extraction misses delayed content or keeps inline promo links on some sites: on `https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` it returns the post body without comments and keeps `alb.reddit.com` promoted tracking links.
-  Add built-in per-site rules matched by URL host/path to configure wait targets, content selectors, and element/link cleanup before Markdown extraction. Explicit CLI flags (`--dump-selector`, `--wait-selector`, `--dump markdown_full`) must override built-in site rules, and the disk cache key salt (`snitchmd-cache-1`) must advance when built-in rules change so stale cached entries are not served.
+  Site rules update independently of snitchmd releases. The URL host and path select the rule. Version 1 supports three optional CSS selector fields: `waitFor` waits for matching content, `content` selects the subtree to extract, and `remove` lists selectors for elements to drop before Markdown extraction. Explicit CLI flags (`--dump-selector`, `--wait-selector`, `--dump markdown_full`) take precedence. Include the matched rule's revision in the Markdown cache key.
 
   DoD:
   - per-site rules can declare wait targets, content selectors, and cleanup rules by host/path; explicit CLI flags take precedence; cache keys invalidate old rule versions
