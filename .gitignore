@@ -6,4 +6,5 @@ tmp/
 /dist/
 /docs/local/
 .local/
+.envrc
 .DS_Store
