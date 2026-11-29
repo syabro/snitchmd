@@ -7,6 +7,13 @@ and the project uses [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Per-site rules from `rules.json` (wait for content, pick the subtree to extract, drop elements),
+  refreshed into `~/.config/snitchmd/rules.json` once a day; `snitchmd rules-update` refreshes now.
+- Reddit rules: subreddit feeds wait for the second batch of posts (3 posts before, about 60 now),
+  and promoted `alb.reddit.com` links are dropped from feeds and posts.
+
 ## [2.3.0] — 2026-11-29
 
 ### Changed

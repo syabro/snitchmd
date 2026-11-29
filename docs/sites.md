@@ -161,24 +161,36 @@ network fetching.
 
   DoD: `snitchmd https://www.facebook.com/facebook` returns the page's posts.
 
-- [ ] SIT-020 Add per-site extraction rules for content selectors, waits, and cleanup		#extraction
+- [x] SIT-020 Add per-site extraction rules for content selectors, waits, and cleanup		#extraction
   Pages needing custom selectors, waits, or cleanup return clean content from a plain `snitchmd <url>` call.
 
   Reddit feed regression: on `https://www.reddit.com/r/programming/`, `settled` captured only the 3 initial posts before the next batch loaded. In an uncached comparison with the same 12 s limit, `done` captured 227 posts after 9 feed requests.
 
-  Default `rs-trafilatura` extraction misses delayed content or keeps inline promo links on some sites: on `https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` it returns the post body without comments and keeps `alb.reddit.com` promoted tracking links.
-  Keep all domains in the `rules` array of `rules.json` at the repository root. `snitchmd rules-update` fetches `https://raw.githubusercontent.com/syabro/snitchmd/master/rules.json` independently of binary releases and replaces the local copy after validation. A failed update leaves the previous copy in use. Page extraction reads rules locally. Without a matching rule, use ordinary extraction.
+  Default `rs-trafilatura` extraction keeps inline promo links on some sites: on `https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` it keeps `alb.reddit.com` promoted tracking links. Comments on that page are SIT-025.
 
-  Each rule has a `host` and a `path`. Use the first matching rule in file order. Version 1 supports three optional fields:
+  Keep all domains in the `rules` array of `rules.json` at the repository root. snitchmd downloads `https://raw.githubusercontent.com/syabro/snitchmd/master/rules.json` into `~/.config/snitchmd/rules.json` (`$XDG_CONFIG_HOME/snitchmd` when set) by itself when the local copy is missing or older than a day, at most once an hour (`rules.json.attempt` records the last try and is removed after a successful download); `snitchmd rules-update` forces the same download. Rules update independently of binary releases. A downloaded file replaces the local copy only after validation; a failed update leaves the previous copy in use. Page extraction reads rules locally. Without a matching rule, use ordinary extraction.
+
+  User decisions:
+  - snitchmd updates the rules itself once a day; `rules-update` is a forced update
+  - the local copy lives in `~/.config/snitchmd/rules.json`
+
+  Each rule has a `host` and a `path`. Use the first matching rule in file order. The host matches exactly; the path matches by `/`-separated segments from the start, and `*` stands for one segment. Version 1 supports three optional fields:
   - `waitFor` takes a CSS `selector` and an optional `minCount` (default 1). Wait for that many matching elements within the existing time limit, then extract whatever has loaded.
   - `content` is the CSS selector for the subtree to extract.
   - `remove` is a list of CSS selectors for elements to drop before Markdown extraction. For example, `a[href^="https://alb.reddit.com/"]` selects Reddit's promoted HTTPS links.
 
-  Explicit CLI flags (`--dump-selector`, `--wait-selector`, `--dump markdown_full`) take precedence. Include the matched rule's revision in the Markdown cache key.
+  Explicit CLI flags (`--dump-selector`, `--wait-selector`, `--dump markdown_full`) take precedence. Include a digest of the rules in use in the Markdown cache key, so a rule added for an already cached URL also invalidates it.
 
   DoD:
   - per-site rules can declare wait targets, content selectors, and cleanup rules by host/path; explicit CLI flags take precedence; cache keys invalidate old rule versions
-  - `snitchmd https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` returns both the post and comments without `alb.reddit.com` ad links
+  - `snitchmd https://www.reddit.com/r/programming/` returns more than the 3 initial feed posts
+  - `snitchmd https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` returns the post without `alb.reddit.com` ad links
+
+  **Implemented:**
+  - `rules.json` at the repository root with Reddit rules: feeds wait for the second `faceplate-batch` (3 posts before, 52–65 now), posts and feeds drop `alb.reddit.com` ad links, including ones inside shadow roots
+  - snitchmd downloads the rules into `~/.config/snitchmd/rules.json` once a day, retries a failed download after an hour, and keeps the previous copy on any failure; `snitchmd rules-update` downloads them now
+  - `--dump-selector`, `--wait-selector`, `--wait-script` and `--script` override the matching parts of a rule; a missing `content` element falls back to the whole page with a warning
+  - the rules digest is part of the Markdown cache key
 
 - [ ] SIT-025 Return Reddit post comments in the Markdown		#extraction
   Reddit post pages give the post together with its discussion.

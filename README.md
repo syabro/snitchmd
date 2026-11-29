@@ -74,6 +74,16 @@ A successful Markdown fetch is cached on disk by URL and options, so repeat call
 - `--json`, `--no-cache`, `--html-output`, and `--dump-max-bytes` do not alter the cache key.
 - Refresh one URL with `--no-cache`; wipe everything with `rm -rf ~/.cache/snitchmd`.
 
+### Site rules
+
+Some sites need a site-specific wait or cleanup. [`rules.json`](rules.json) lists rules matched by host and path; the first matching rule applies. The host matches exactly (`reddit.com` and `www.reddit.com` are separate rules). The path matches by `/`-separated segments from the start, `*` stands for one segment, so `/r/*/` also matches `/r/programming/comments/…`: put the more specific rule first. A rule can set:
+
+- `waitFor` — wait until `minCount` elements match `selector` (for example, until a Reddit feed loads its second batch of posts), then extract whatever has loaded.
+- `content` — CSS selector of the subtree to extract.
+- `remove` — CSS selectors of elements to drop before extraction (for example, Reddit's promoted `alb.reddit.com` links).
+
+snitchmd keeps a copy in `${XDG_CONFIG_HOME:-$HOME/.config}/snitchmd/rules.json` and downloads the current `rules.json` from this repository when the copy is missing or older than a day. A failed download keeps the previous copy and is retried no sooner than an hour later (`rules.json.attempt` next to the copy records the last try). `snitchmd rules-update` downloads it now, without waiting. `--dump-selector` replaces a rule's `content`, and `--wait-selector`, `--wait-script` or `--script` replace its `waitFor`. A changed rules file invalidates cached results.
+
 ## Troubleshooting
 
 - Exit 2 or a near-empty result: `--wait-selector` for the content element, or a larger `--wait-ms`.

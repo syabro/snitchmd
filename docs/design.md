@@ -87,6 +87,15 @@ until the challenge's JS navigates to the real page, then waits for that page. W
 `--script-file`, fetch defaults to `done` so asynchronous work started by the script can finish.
 `--wait-until` selects the wait condition explicitly. `--wait-ms` sets the time limit.
 
+### Site rules as data, not code
+
+Site-specific fixes (a wait for lazily loaded content, clutter to drop) live in `rules.json`, which
+snitchmd downloads from the repository once a day. A broken site gets fixed without a binary
+release. A rule never fails a page: an unmet `waitFor` ends at `--wait-ms` and a `content` selector
+that matches nothing falls back to the whole page. `remove` also reaches into shadow trees, where
+Reddit renders its ads. The cache key includes a digest of the rules file, so a new or changed rule
+invalidates cached results.
+
 ## Findings
 
 ### Fingerprint gaps left
@@ -104,6 +113,8 @@ differ from real Safari: snitchmd sends `sec-fetch-user: ?1`, does not send `pri
   challenge.
 - Cookies `csv` and `edgebucket` from a solved JS challenge prevent the captcha fallback. Every
   snitchmd run starts as a fresh visitor without cookies; use `--cookie` to pass saved ones.
+- A subreddit feed has 27 posts in the DOM once the page settles, but the Markdown dump shows only
+  the first 3 until the feed loads its second `faceplate-batch`. The Reddit rule waits for it.
 
 ### DataDome (NYTimes, The Athletic, WSJ)
 
