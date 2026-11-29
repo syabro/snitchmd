@@ -44,7 +44,7 @@ index ec08091d2d4c4c990b792c5eb8c9e3fc9e7529fb..81b8b2168784abcdbea5e834a4f3a8d3
              .url = "https://sqlite.org/2026/sqlite-amalgamation-3530200.zip",
              .hash = "N-V-__8AALc_rgC04POe18O0LKFRm4ouQpLtL3riscEmWp-Q",
 diff --git a/src/Config.zig b/src/Config.zig
-index 7368bdc92bff69b76e61bd616a68504eac8c16cc..2c47162540c8ab04db946729eedd39c3b5e2b0f1 100644
+index 7368bdc92bff69b76e61bd616a68504eac8c16cc..2a47dd64e9682af3ed5daf15be21dbd545c01bfc 100644
 --- a/src/Config.zig
 +++ b/src/Config.zig
 @@ -417,6 +417,18 @@ fn waitScriptFileValidator(allocator: Allocator, args: *std.process.Args.Iterato
@@ -134,7 +134,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..2c47162540c8ab04db946729eedd39c3
 +    // snitchmd: `snitchmd URL` prints the page's main content as Markdown.
 +    if (command == .fetch) {
 +        command.fetch.dump = command.fetch.dump orelse .markdown;
-+        command.fetch.wait_until = command.fetch.wait_until orelse .done;
++        command.fetch.wait_until = command.fetch.wait_until orelse if (command.fetch.script != null) .done else .settled;
 +    }
 +    // snitchmd: every browsing mode presents itself as Safari unless told otherwise.
 +    switch (command) {
@@ -161,7 +161,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..2c47162540c8ab04db946729eedd39c3
  test "Config: parseArgs --http-version" {
      // parseArgs allocations live for the process; an arena stands in for main's.
      var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-@@ -1639,6 +1681,18 @@ test "Config: parseArgs tells a url from a misspelt command" {
+@@ -1639,6 +1681,19 @@ test "Config: parseArgs tells a url from a misspelt command" {
      }
  }
  
@@ -174,13 +174,14 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..2c47162540c8ab04db946729eedd39c3
 +    const config = try parseArgs(arena.allocator(), proc_args);
 +    try std.testing.expect(config.mode.fetch.json);
 +    try std.testing.expect(config.mode.fetch.no_cache);
++    try std.testing.expectEqual(WaitUntil.settled, config.mode.fetch.wait_until.?);
 +    try std.testing.expectEqualStrings("https://example.com", config.mode.fetch.url.items[0]);
 +}
 +
  test "Config: validateUserAgent" {
      try validateUserAgent("Lightpanda/1.0");
      try std.testing.expectError(error.Reserved, validateUserAgent("mozilla/1.0"));
-@@ -1849,8 +1903,10 @@ fn accumulateValidator(allocator: Allocator, args: *std.process.Args.Iterator, f
+@@ -1849,8 +1904,10 @@ fn accumulateValidator(allocator: Allocator, args: *std.process.Args.Iterator, f
  
  fn userAgentValidator(allocator: Allocator, args: *std.process.Args.Iterator, ua: *?[]const u8) !void {
      const str = args.next() orelse return error.MissingArgument;
@@ -778,7 +779,7 @@ index 2a4adbecdc42f0abd32620d723e08c452ec3a939..4a10f1c2bbc6618212fd29121c988b34
  
          /// Turns a snake_case string to kebab-case in comptime.
 diff --git a/src/help.zon b/src/help.zon
-index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5d327e200c9398108900837666e212c82d62d52e 100644
+index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19755933fc 100644
 --- a/src/help.zon
 +++ b/src/help.zon
 @@ -1,19 +1,28 @@
@@ -917,8 +918,8 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5d327e200c9398108900837666e212c8
 -    \\          If --wait-selector, --wait-script or --wait-script-file is specified,
 -    \\          this step is skipped unless explicitly specified. If both are
 -    \\          specified, this step is run first.
-+    \\          Defaults to 'done'. Runs before --wait-selector, --wait-script and
-+    \\          --wait-script-file.
++    \\          Defaults to 'settled', or 'done' with --script or --script-file.
++    \\          Runs before --wait-selector, --wait-script and --wait-script-file.
      \\  --with-base
      \\          Add a <base> tag in dump.
      \\          Defaults to false.

@@ -21,8 +21,8 @@ higher.
 2. **Identity: Safari.** `fetch` defaults to the Safari 27 User-Agent and omits `Sec-Ch-Ua*`
    headers, matching Safari's behavior. `safari.js` injects into every page before page scripts
    run, removing `navigator.userAgentData` and setting `navigator.vendor` to Apple.
-3. **Page: Lightpanda's engine.** V8, no rendering. It waits until the page settles (`--wait-until
-   done`, up to 30 s) so JS challenges finish. `style-index.js` patches a Lightpanda bug that React
+3. **Page: Lightpanda's engine.** V8, no rendering. CLI fetch waits for the page to settle
+   (`--wait-until settled`, up to 30 s). `style-index.js` patches a Lightpanda bug that React
    sites hit.
 4. **Extraction: rs-trafilatura.** The rendered DOM passes to rs-trafilatura, which returns the main
    content as Markdown and a quality score (0–1).
@@ -80,10 +80,10 @@ remains available under `--dump markdown_full`.
 
 ### Wait for the page to settle
 
-Lightpanda passes Cloudflare, AWS WAF, and Tumblr JS challenges on StackOverflow, IMDb, Tumblr, and
-Quora if given enough execution time. With `--wait-until networkalmostidle --wait-ms 12000`, the
-sites blocked the requests. With `--wait-until done --wait-ms 30000`, the pages loaded. The default
-is therefore `--wait-until done` with a 30 s wait.
+`snitchmd URL` waits for the load event and the requests and short timers started by page-load
+work. Background polling and WebSockets can continue after fetch returns. With `--script` or
+`--script-file`, fetch defaults to `done` so asynchronous work started by the script can finish.
+`--wait-until` selects the wait condition explicitly. `--wait-ms` sets the time limit.
 
 ## Findings
 
@@ -219,3 +219,8 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   - JS bot-challenge sites from `docs/sites.md` (Stack Overflow, Reddit, IMDb, Tumblr, Quora) still pass within the 30 s challenge window
   - explicit `--wait-ms` and `--wait-until` CLI flags still work as overrides
   - `docs/design.md` is updated to match the implemented wait behavior
+
+  **Verified:** With the default wait and `--no-cache`, the Bun repository returned in 1.96 s
+  (previously 30.24 s), and the Wikipedia Markdown article in 0.50 s (previously 30.22 s).
+  GitHub's Markdown matched byte for byte. Wikipedia differed only in eight footnote link labels.
+  The challenge-site acceptance check is still open.
