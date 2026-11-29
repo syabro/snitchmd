@@ -283,7 +283,7 @@
     .install-trigger:focus:not(:focus-visible),
     .github-link:focus:not(:focus-visible),
     .copy-btn:focus:not(:focus-visible),
-    .token-card-src:focus:not(:focus-visible),
+    .proof-site:focus:not(:focus-visible),
     .footer a:focus:not(:focus-visible) {
       outline: none;
     }
@@ -292,7 +292,7 @@
     .install-trigger:focus-visible,
     .github-link:focus-visible,
     .copy-btn:focus-visible,
-    .token-card-src:focus-visible,
+    .proof-site:focus-visible,
     .footer a:focus-visible {
       outline: 1px solid var(--ink);
       outline-offset: 2px;
@@ -384,79 +384,79 @@
       display: block;
     }
 
-    /* 1. Demo */
-    .demo-grid {
-      align-items: start;
+    /* 1. Anti-bot & JS proof */
+    .proof-grid {
+      display: grid;
+      grid-template-columns: repeat(3, max-content);
+      justify-content: center;
+      column-gap: 72px;
+      row-gap: 44px;
     }
-    @supports (grid-template-rows: subgrid) {
-      @media (min-width: 721px) {
-        .demo-grid {
-          grid-template-rows: auto auto auto 1fr auto;
-        }
-        .demo-grid > .col {
-          grid-row: span 5;
-          display: grid;
-          grid-template-rows: subgrid;
-        }
-      }
+    .proof-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
     }
-    .demo-heading {
-      position: relative;
-      margin: 0;
+    .proof-card-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .proof-site {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 1.25em;
       font-weight: 800;
-      font-size: var(--size-title);
-      letter-spacing: -0.02em;
-      line-height: 1.15;
+      font-size: 1rem;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      color: var(--ink);
+      text-decoration: none;
+      transition: opacity 120ms ease;
+    }
+    .proof-site svg {
+      width: 14px;
+      height: 14px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+    .proof-site:hover {
+      opacity: 0.65;
+    }
+    .proof-tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .proof-pct {
+      display: block;
+      margin-left: -0.045em;
+      font-weight: 800;
+      font-size: clamp(2.35rem, 4.2vw, 3.3rem);
+      letter-spacing: -0.045em;
+      line-height: 0.94;
+      font-variant-numeric: tabular-nums;
       color: var(--ink);
     }
-    .demo-heading span {
-      font-weight: 400;
-    }
-    .demo-mark {
-      position: absolute;
-      left: -24px;
-      top: 0.2em;
-      width: 16px;
-      height: 16px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2.25;
-      stroke-linecap: butt;
-      stroke-linejoin: miter;
-    }
-    .demo-sub {
-      margin: 8px 0 20px;
-      font-size: var(--size-body);
-      line-height: 1.5;
-      color: var(--ink);
-    }
-    .cmd {
-      margin: 0 -12px 12px;
-      padding: 8px 12px 8px calc(12px + 2ch);
-      text-indent: -2ch;
-      background: var(--surface-code);
+    .proof-counts {
+      display: block;
+      margin-top: 10px;
       font-family: var(--font-mono);
       font-size: var(--size-mono);
-      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+    .proof-counts strong {
       color: var(--ink);
-      overflow-wrap: anywhere;
+      font-weight: 600;
     }
     .prompt {
       color: var(--muted);
       font-weight: 400;
       user-select: none;
     }
-    .demo-output {
-      margin: 0;
-      padding: 0;
-      font-family: var(--font-mono);
-      font-size: var(--size-mono);
-      line-height: 1.6;
-      color: var(--muted);
-      white-space: pre-wrap;
-      overflow-wrap: break-word;
-    }
-    .tok-ink  { color: var(--ink); }
     .tok-bold { color: var(--ink); font-weight: 600; }
 
     .ann {
@@ -497,7 +497,7 @@
 
     /* 2. Features */
     .meme {
-      margin: 80px 0 0;
+      margin: 0 0 80px;
     }
     .meme img {
       display: block;
@@ -522,17 +522,20 @@
       margin: 0 auto 24px;
       width: 100%;
       max-width: 240px;
-      aspect-ratio: 1 / 1;
+      height: 184px;
       display: flex;
-      align-items: center;
+      align-items: flex-end;
+      justify-content: center;
     }
     .feature-art-inset {
-      padding: 34px 20px 14px;
+      padding: 0 20px;
     }
     .feature-art img {
       display: block;
-      width: 100%;
-      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
       object-fit: contain;
     }
     .feature-art .art-dark {
@@ -637,134 +640,40 @@
       border-radius: 3px;
     }
     .install-label code,
-    .usage-desc code,
-    .demo-tokens code,
-    .tokens-sub code {
+    .usage-desc code {
       font-family: var(--font-mono);
       font-weight: 600;
       color: var(--ink);
     }
 
-    /* Token savings */
-    .demo-tokens {
-      margin: 16px 0 0;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-      display: grid;
-      gap: 4px;
-      font-family: var(--font-mono);
-      font-size: var(--size-mono);
-      line-height: 1.5;
-      color: var(--muted);
-    }
-    .demo-tokens-main {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 8px;
-    }
-    .demo-tokens-main strong {
-      color: var(--ink);
-      font-weight: 600;
-    }
-    .demo-tokens-hl {
-      background: var(--ink);
-      color: var(--bg);
-      padding: 1px 6px;
-      font-family: var(--font-mono);
-      font-size: var(--size-mono);
-      font-weight: 600;
-      line-height: 1.35;
-    }
-    .demo-tokens-sub {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-    .band.band-tokens {
-      padding-bottom: 32px;
-    }
-    .tokens-section-title {
-      text-align: center;
-      margin-bottom: 10px;
-    }
-    .tokens-sub {
-      margin: 0 0 44px;
-      text-align: center;
-      font-size: var(--size-body);
-      line-height: 1.5;
-      color: var(--muted);
-    }
-    .tokens-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      column-gap: 48px;
-      row-gap: 0;
-    }
-    .token-card {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      padding: 20px 0 12px;
-      border-top: 2px solid var(--border);
-    }
-    .token-card-title {
-      display: block;
-      margin: 0 0 16px;
-      font-weight: 800;
-      font-size: 1rem;
-      letter-spacing: -0.015em;
-      line-height: 1.25;
-      color: var(--ink);
-    }
-    .token-card-pct {
-      display: block;
-      font-weight: 800;
-      font-size: clamp(2.85rem, 5.2vw, 4.1rem);
-      letter-spacing: -0.045em;
-      line-height: 0.94;
-      font-variant-numeric: tabular-nums;
-      color: var(--ink);
-    }
-    .token-card-counts {
-      display: block;
-      margin-top: 14px;
-      font-family: var(--font-mono);
-      font-size: var(--size-mono);
-      color: var(--muted);
-    }
-    .token-card-counts strong {
-      color: var(--ink);
-      font-weight: 600;
-    }
-    .token-card-src {
-      align-self: flex-start;
-      margin-top: 6px;
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      color: var(--muted);
-      text-decoration: none;
-      transition: color 120ms ease;
-    }
-    .token-card-src:hover {
-      color: var(--ink);
+    @media (max-width: 720px) {
+      .proof-grid {
+        grid-template-columns: repeat(2, max-content);
+        justify-content: center;
+        column-gap: 56px;
+        row-gap: 32px;
+      }
     }
 
-    @media (max-width: 780px) {
-      .band.band-tokens {
-        padding-bottom: 24px;
+    @media (max-width: 480px) {
+      .proof-grid {
+        grid-template-columns: repeat(2, minmax(0, max-content));
+        justify-content: center;
+        column-gap: 24px;
+        row-gap: 28px;
       }
-      .tokens-sub {
-        margin-bottom: 32px;
+      .proof-card-head {
+        flex-direction: column;
+        gap: 2px;
       }
-      .tokens-grid {
-        grid-template-columns: 1fr;
+      .proof-pct {
+        font-size: 2rem;
       }
-      .token-card {
-        padding: 22px 0;
-        border-top-width: 1px;
+      .proof-counts {
+        font-size: 0.72rem;
       }
-      .token-card:last-child {
-        border-bottom: 1px solid var(--border);
+      .proof-unit {
+        display: block;
       }
     }
 
@@ -863,19 +772,16 @@
         grid-template-columns: 1fr;
         gap: 48px;
       }
-      .demo-heading {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .demo-mark {
-        position: static;
-        flex-shrink: 0;
-      }
       .grid-3 {
         grid-template-columns: 1fr;
         justify-items: center;
-        row-gap: 32px;
+        row-gap: 44px;
+      }
+      .feature-art {
+        height: auto;
+      }
+      .feature-art img {
+        max-height: 184px;
       }
       dialog.modal {
         padding: 20px;
@@ -1002,52 +908,63 @@
       </div>
     </dialog>
 
-    <section class="section grid-2 demo-grid" aria-label="Comparison">
-      <div class="col">
-        <h2 class="demo-heading">
-          <svg class="demo-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>
-          <span><strong>curl</strong> returns Cloudflare 403</span>
-        </h2>
-        <p class="demo-sub">Blocked as a bot.<br />Returns a challenge page instead of the article.</p>
-        <div class="cmd"><span class="prompt">$ </span>curl https://stackoverflow.com/questions/11227809</div>
-        <pre class="demo-output">&lt;!DOCTYPE html&gt;&lt;<span class="tok-bold">html</span> lang=<span class="tok-ink">"en-US"</span>&gt;
-&lt;<span class="tok-bold">head</span>&gt;
-  &lt;<span class="tok-bold">title</span>&gt;<span class="tok-ink">Just a moment...</span>&lt;/<span class="tok-bold">title</span>&gt;
-  &lt;<span class="tok-bold">noscript</span>&gt;
-    <span class="tok-ink">Enable JavaScript and cookies to continue</span>
-  &lt;/<span class="tok-bold">noscript</span>&gt;
-  &lt;<span class="tok-bold">script</span>&gt;<span class="tok-ink">window._cf_chl_opt = { ... }</span>&lt;/<span class="tok-bold">script</span>&gt;
-&lt;/<span class="tok-bold">head</span>&gt;</pre>
-      </div>
-
-      <div class="col">
-        <h2 class="demo-heading">
-          <svg class="demo-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8.5l4 4L14 4.5"/></svg>
-          <span><strong>snitchmd</strong> returns clean Markdown</span>
-        </h2>
-        <p class="demo-sub">Passes bot protection. Strips markup, scripts, and menus — clean Markdown uses fewer input tokens and less context.</p>
-        <div class="cmd"><span class="prompt">$ </span>snitchmd https://stackoverflow.com/questions/11227809</div>
-        <pre class="demo-output"><span class="tok-ink">In this C++ code, sorting the data (</span><span class="tok-bold">*before*</span><span class="tok-ink"> the timed region) makes the primary loop ~6x faster:</span>
-
-<span class="tok-bold">```</span>
-<span class="tok-bold">#include</span> &lt;<span class="tok-ink">algorithm</span>&gt;
-<span class="tok-bold">#include</span> &lt;<span class="tok-ink">ctime</span>&gt;
-<span class="tok-bold">#include</span> &lt;<span class="tok-ink">iostream</span>&gt;
-<span class="tok-bold">int</span> <span class="tok-ink">main</span>() {</pre>
-        <div class="demo-tokens">
-          <div class="demo-tokens-main">
-            <span class="demo-tokens-hl">−94.8%</span>
-            <span>473,930 → <strong>24,808</strong> tokens</span>
+    <section class="section" aria-label="Anti-bot bypass, JS rendering, and token savings">
+      <div class="proof-grid">
+        <div class="proof-card">
+          <div class="proof-card-head">
+            <a class="proof-site" href="https://stackoverflow.com/questions/11227809" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.725 0l-1.72 1.277 6.39 8.588 1.716-1.277L15.725 0zm-3.94 3.418l-1.369 1.644 8.225 6.85 1.369-1.644-8.225-6.85zm-3.15 4.465l-.905 1.94 9.702 4.517.904-1.94-9.701-4.517zm-1.85 4.86l-.44 2.093 10.473 2.201.44-2.092-10.473-2.203zM1.89 15.47V24h19.19v-8.53h-2.133v6.397H4.021v-6.396H1.89zm4.265 2.133v2.13h10.66v-2.13H6.154Z"/></svg><span>Stack Overflow</span></a>
+            <span class="proof-tag">Cloudflare</span>
           </div>
-          <div class="demo-tokens-sub">Rendered HTML → Markdown · <code>o200k_base</code></div>
+          <span class="proof-pct">−94.7%</span>
+          <span class="proof-counts">472,527 → <strong>24,808</strong><span class="proof-unit"> tokens</span></span>
+        </div>
+
+        <div class="proof-card">
+          <div class="proof-card-head">
+            <a class="proof-site" href="https://www.bloomberg.com/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h20v20H2V2zm5.5 4.5v11h5.8c2.4 0 3.9-1.2 3.9-3.2 0-1.4-.8-2.4-2.1-2.7 1-.4 1.6-1.3 1.6-2.4 0-1.8-1.4-2.7-3.7-2.7H7.5zm2.8 4.4V8.5h2.2c.9 0 1.4.4 1.4 1.2s-.5 1.2-1.4 1.2h-2.2zm0 4.6v-2.6h2.5c1.1 0 1.6.4 1.6 1.3s-.5 1.3-1.6 1.3h-2.5z"/></svg><span>Bloomberg</span></a>
+            <span class="proof-tag">PerimeterX</span>
+          </div>
+          <span class="proof-pct">−99.5%</span>
+          <span class="proof-counts">2,232,573 → <strong>11,698</strong><span class="proof-unit"> tokens</span></span>
+        </div>
+
+        <div class="proof-card">
+          <div class="proof-card-head">
+            <a class="proof-site" href="https://www.imdb.com/title/tt0111161/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.3781 0H1.6218C.7411.0583.0587.7437.0018 1.5953l-.001 20.783c.0585.8761.7125 1.543 1.5559 1.6191A.337.337 0 0 0 1.6016 24h20.7971a.4579.4579 0 0 0 .0437-.002c.8727-.0768 1.5568-.8271 1.5568-1.7085V1.7098c0-.8914-.696-1.6416-1.584-1.7078A.3294.3294 0 0 0 22.3781 0zm0 .496a1.2144 1.2144 0 0 1 1.1252 1.2139v20.5797c0 .6377-.4875 1.1602-1.1045 1.2145H1.6016c-.5967-.0543-1.0645-.5297-1.1053-1.1258V1.6284C.5371 1.0185 1.0184.5364 1.6217.496h20.7564zM4.7954 8.2603v7.3636H2.8899V8.2603h1.9055zm6.5367 0v7.3636H9.6707v-4.9704l-.6711 4.9704H7.813l-.6986-4.8618-.0066 4.8618h-1.668V8.2603h2.468c.0748.4476.1492.9694.2307 1.5734l.2712 1.8713.4407-3.4447h2.4817zm2.9772 1.3289c.0742.0404.122.108.1417.2034.0279.0953.0345.3118.0345.6442v2.8548c0 .4881-.0345.7867-.0955.8954-.0609.1152-.2304.1695-.5018.1695V9.5211c.204 0 .3457.0205.4211.0681zm-.0211 6.0347c.4543 0 .8006-.0265 1.0245-.0742.2304-.0477.4204-.1357.5694-.2648.1556-.1218.2642-.298.3251-.5219.0611-.2238.1021-.6648.1021-1.3224v-2.5832c0-.6986-.0271-1.1668-.0742-1.4039-.041-.237-.1431-.4543-.3126-.6437-.1695-.1973-.4198-.3324-.7456-.421-.3191-.0808-.8542-.1285-1.7694-.1285h-1.4244v7.3636h2.3051zm5.14-1.7827c0 .3523-.0199.5762-.0544.6708-.033.0947-.1894.1424-.3046.1424-.1086 0-.19-.0477-.2238-.1351-.041-.0887-.0609-.2986-.0609-.6238v-1.9469c0-.3324.0199-.5423.0543-.6237.0338-.0808.1086-.122.2171-.122.1153 0 .2709.0412.3114.1425.041.0947.0609.2986.0609.6032v1.8926zm-2.4747-5.5809v7.3636h1.7157l.1152-.4675c.1556.1894.3251.3324.5152.4271.1828.0881.4608.1357.678.1357.3047 0 .5629-.0748.7802-.237.2165-.1562.3589-.3462.4198-.5628.0543-.2173.0887-.543.0887-.9841v-2.0675c0-.4409-.0139-.7324-.0344-.8681-.0199-.1357-.0742-.2781-.1695-.4204-.1021-.1425-.2437-.251-.4272-.3325-.1834-.0742-.3999-.1152-.6576-.1152-.2172 0-.4952.0477-.6846.1285-.1835.0887-.353.2238-.5086.4007V8.2603h-1.8309z"/></svg><span>IMDb</span></a>
+            <span class="proof-tag">AWS WAF</span>
+          </div>
+          <span class="proof-pct">−98.8%</span>
+          <span class="proof-counts">993,791 → <strong>12,402</strong><span class="proof-unit"> tokens</span></span>
+        </div>
+
+        <div class="proof-card">
+          <div class="proof-card-head">
+            <a class="proof-site" href="https://www.reddit.com/r/programming/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286C.775 23.225 1.097 24 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0Zm4.388 3.199c1.104 0 1.999.895 1.999 1.999 0 1.105-.895 2-1.999 2-.946 0-1.739-.657-1.947-1.539v.002c-1.147.162-2.032 1.15-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363.473-.363 1.064-.58 1.707-.58 1.547 0 2.802 1.254 2.802 2.802 0 1.117-.655 2.081-1.601 2.531-.088 3.256-3.637 5.876-7.997 5.876-4.361 0-7.905-2.617-7.998-5.87-.954-.447-1.614-1.415-1.614-2.538 0-1.548 1.255-2.802 2.803-2.802.645 0 1.239.218 1.712.585 1.275-.79 2.881-1.291 4.64-1.365v-.01c0-1.663 1.263-3.034 2.88-3.207.188-.911.993-1.595 1.959-1.595Zm-8.085 8.376c-.784 0-1.459.78-1.506 1.797-.047 1.016.64 1.429 1.426 1.429.786 0 1.371-.369 1.418-1.385.047-1.017-.553-1.841-1.338-1.841Zm7.406 0c-.786 0-1.385.824-1.338 1.841.047 1.017.634 1.385 1.418 1.385.785 0 1.473-.413 1.426-1.429-.046-1.017-.721-1.797-1.506-1.797Zm-3.703 4.013c-.974 0-1.907.048-2.77.135-.147.015-.241.168-.183.305.483 1.154 1.622 1.964 2.953 1.964 1.33 0 2.47-.81 2.953-1.964.057-.137-.037-.29-.184-.305-.863-.087-1.795-.135-2.769-.135Z"/></svg><span>Reddit</span></a>
+            <span class="proof-tag">JS challenge</span>
+          </div>
+          <span class="proof-pct">−94.8%</span>
+          <span class="proof-counts">2,294,612 → <strong>119,629</strong><span class="proof-unit"> tokens</span></span>
+        </div>
+
+        <div class="proof-card">
+          <div class="proof-card-head">
+            <a class="proof-site" href="https://x.com/can1357/status/2090837707069014224" target="_blank" rel="noopener noreferrer" aria-label="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"/></svg></a>
+            <span class="proof-tag">JS-only</span>
+          </div>
+          <span class="proof-pct">−99.3%</span>
+          <span class="proof-counts">26,376 → <strong>189</strong><span class="proof-unit"> tokens</span></span>
+        </div>
+
+        <div class="proof-card">
+          <div class="proof-card-head">
+            <a class="proof-site" href="https://bsky.app/profile/bsky.app" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.202 2.857C7.954 4.922 10.913 9.11 12 11.358c1.087-2.247 4.046-6.436 6.798-8.501C20.783 1.366 24 .213 24 3.883c0 .732-.42 6.156-.667 7.037-.856 3.061-3.978 3.842-6.755 3.37 4.854.826 6.089 3.562 3.422 6.299-5.065 5.196-7.28-1.304-7.847-2.97-.104-.305-.152-.448-.153-.327 0-.121-.05.022-.153.327-.568 1.666-2.782 8.166-7.847 2.97-2.667-2.737-1.432-5.473 3.422-6.3-2.777.473-5.899-.308-6.755-3.369C.42 10.04 0 4.615 0 3.883c0-3.67 3.217-2.517 5.202-1.026"/></svg><span>Bluesky</span></a>
+            <span class="proof-tag">JS-only</span>
+          </div>
+          <span class="proof-pct">−98.7%</span>
+          <span class="proof-counts">312,771 → <strong>3,926</strong><span class="proof-unit"> tokens</span></span>
         </div>
       </div>
     </section>
-
-    <figure class="meme">
-      <img class="meme-light" src="curl-vs-snitchmd.webp" alt="The Virgin curl vs The Chad snitchmd" loading="lazy" />
-      <img class="meme-dark" src="curl-vs-snitchmd-dark.webp" alt="The Virgin curl vs The Chad snitchmd" loading="lazy" />
-    </figure>
     </div>
   </div>
 
@@ -1082,37 +999,12 @@
     </div>
   </section>
 
-  <section class="band band-tokens" aria-label="Token savings">
-    <div class="container">
-      <h2 class="section-title tokens-section-title">Stop burning tokens on HTML</h2>
-      <p class="tokens-sub">Menus, scripts, and layout bloat raw HTML up to 50×. <code>snitchmd</code> feeds your agent only the content.</p>
-      <div class="tokens-grid">
-        <div class="token-card">
-          <h3 class="token-card-title">GitHub</h3>
-          <span class="token-card-pct">−97.9%</span>
-          <span class="token-card-counts">356,359 → <strong>7,379</strong> tokens</span>
-          <a class="token-card-src" href="https://github.com/oven-sh/bun" target="_blank" rel="noopener noreferrer">github.com/oven-sh/bun</a>
-        </div>
-
-        <div class="token-card">
-          <h3 class="token-card-title">Node.js Docs</h3>
-          <span class="token-card-pct">−97.0%</span>
-          <span class="token-card-counts">32,710 → <strong>990</strong> tokens</span>
-          <a class="token-card-src" href="https://nodejs.org/en/learn/getting-started/introduction-to-nodejs" target="_blank" rel="noopener noreferrer">nodejs.org · Introduction</a>
-        </div>
-
-        <div class="token-card">
-          <h3 class="token-card-title">Wikipedia</h3>
-          <span class="token-card-pct">−93.1%</span>
-          <span class="token-card-counts">171,784 → <strong>11,920</strong> tokens</span>
-          <a class="token-card-src" href="https://en.wikipedia.org/wiki/Markdown" target="_blank" rel="noopener noreferrer">wikipedia.org · Markdown</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <section class="band" aria-label="Usage">
     <div class="container">
+      <figure class="meme">
+        <img class="meme-light" src="curl-vs-snitchmd.webp" alt="The Virgin curl vs The Chad snitchmd" loading="lazy" />
+        <img class="meme-dark" src="curl-vs-snitchmd-dark.webp" alt="The Virgin curl vs The Chad snitchmd" loading="lazy" />
+      </figure>
       <h2 class="section-title usage-section-title">Usage</h2>
       <div class="usage-list">
         <div class="usage-row">
