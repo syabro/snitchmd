@@ -779,28 +779,17 @@ index 2a4adbecdc42f0abd32620d723e08c452ec3a939..4a10f1c2bbc6618212fd29121c988b34
  
          /// Turns a snake_case string to kebab-case in comptime.
 diff --git a/src/help.zon b/src/help.zon
-index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19755933fc 100644
+index 1ba73157aac2fc060431a9587daa4c77b528e9f4..e5a6fe67cda3e6beb4ae8a2a0cc835dcce8543ab 100644
 --- a/src/help.zon
 +++ b/src/help.zon
-@@ -1,19 +1,28 @@
+@@ -1,9 +1,27 @@
  .{
      //                                                                     MAX_HELP_LEN|
      .general =
 -    \\usage: {0s} <command> [arguments]
--    \\
--    \\The commands are:
--    \\  agent       starts an interactive AI agent that can browse the web
--    \\  completion  prints a shell completion script (bash, fish, zsh)
--    \\  fetch       fetches the specified URL
--    \\  help        displays this message
--    \\  mcp         starts an MCP (Model Context Protocol) server (stdio or HTTP)
--    \\  run         runs a saved script (no LLM), then exits
--    \\  serve       starts a WebSocket CDP server
--    \\  version     displays the version of {0s}
--    \\
--    \\Use "{0s} help <command>" for more information about a command.
 +    \\usage: {0s} <url> [options]
-+    \\
+     \\
+-    \\The commands are:
 +    \\Fetch a page as Markdown.
 +    \\
 +    \\  --json                           Prints {{url, final_url, title, page_title, page_type,
@@ -819,12 +808,21 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19
 +    \\
 +    \\  --full-help                      Show all fetch options, including Lightpanda flags.
 +    \\
-+    \\Commands: agent, completion, fetch, help, mcp, run, serve, version.
++    \\Commands:
+     \\  agent       starts an interactive AI agent that can browse the web
+     \\  completion  prints a shell completion script (bash, fish, zsh)
+     \\  fetch       fetches the specified URL
+@@ -12,8 +30,7 @@
+     \\  run         runs a saved script (no LLM), then exits
+     \\  serve       starts a WebSocket CDP server
+     \\  version     displays the version of {0s}
+-    \\
+-    \\Use "{0s} help <command>" for more information about a command.
 +    \\Use "{0s} help <command>" for command-specific help.
      ,
      .serve =
      \\usage: {0s} serve [OPTIONS] [COMMON_OPTIONS]
-@@ -101,16 +110,22 @@
+@@ -101,16 +118,22 @@
      \\          Defaults to no cookie saving.
      \\  --dump <DUMP>
      \\          Dumps the document to stdout.
@@ -851,7 +849,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19
      \\              pdf                Text-only rendering of the page as a
      \\                                 PDF file (base64 with --json).
      \\              png                Text-only rendering of the page as a
-@@ -131,6 +146,16 @@
+@@ -131,6 +154,16 @@
      \\          The dump is still written. Navigation and wait failures exit
      \\          with code 1 regardless of this flag.
      \\          Defaults to false.
@@ -868,7 +866,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19
      \\  --inject-script <EXPR>
      \\          JavaScript to execute as the document's <head> is parsed, before any
      \\          other scripts in the page run. Can be passed multiple times; scripts
-@@ -146,6 +171,9 @@
+@@ -146,6 +179,9 @@
      \\          "error" field: null, or the name of the navigation, wait or
      \\          dump failure for that URL. One failed URL does not stop the
      \\          others; the process exits 1 if any URL failed.
@@ -878,7 +876,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19
      \\  --markdown-alternate
      \\          With --dump markdown, when a page links a markdown version of
      \\          itself (<link rel="alternate" type="text/markdown">), dump that
-@@ -156,10 +184,22 @@
+@@ -156,10 +192,22 @@
      \\          .md files that way). The alternate's URL is logged; with
      \\          --json, "url" is where the markdown came from. The alternate
      \\          loads within what is left of --wait-ms. Defaults to false.
@@ -901,7 +899,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19
      \\  --strip-mode <STRIP>
      \\          Tag group to remove from dump. Can be passed multiple times.
      \\          Defaults to stripping nothing.
-@@ -183,7 +223,7 @@
+@@ -183,7 +231,7 @@
      \\          Defaults to no terminate.
      \\  --wait-ms <INT>
      \\          Wait time in milliseconds. Supersedes all other --wait parameters.
@@ -910,7 +908,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19
      \\  --wait-script <EXPR>
      \\          Wait for a JavaScript expression to return truthy. Checked after
      \\          --wait-until condition is met.
-@@ -209,10 +249,8 @@
+@@ -209,10 +257,8 @@
      \\                                started, ignoring intervals, long timeouts,
      \\                                idle callbacks and WebSocket traffic.
      \\                                Resolves at load when load started nothing.
@@ -923,7 +921,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19
      \\  --with-base
      \\          Add a <base> tag in dump.
      \\          Defaults to false.
-@@ -437,9 +475,8 @@
+@@ -437,9 +483,8 @@
      \\
      \\options:
      \\  --check
@@ -935,7 +933,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19
      ,
      .completion =
      \\usage: {0s} completion <bash | fish | zsh>
-@@ -629,7 +666,7 @@
+@@ -629,7 +674,7 @@
      \\          Allowed values: "pretty", "logfmt".
      \\  --log-level <LEVEL>
      \\          The log level.
@@ -944,7 +942,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..a71f8aa930d0495ac0f11d07466c0b19
      \\          Allowed values: "debug", "info", "warn", "error", "fatal".
      \\  --obey-robots
      \\          Fetches and obeys robots.txt of the target page.
-@@ -649,9 +686,9 @@
+@@ -649,9 +694,9 @@
      \\          Time zone used by Date and Intl, e.g. Europe/Paris or UTC.
      \\          Defaults to the host time zone.
      \\  --user-agent <STRING>
