@@ -956,7 +956,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..e5a6fe67cda3e6beb4ae8a2a0cc835dc
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..ae02ac0c9bd51d6f98ed653fd64aeeab94c2b67f 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..7a0191be18980b3d099baad641210c37fb30c7b6 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,7 @@ pub const actions = @import("browser/actions.zig");
@@ -994,7 +994,18 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..ae02ac0c9bd51d6f98ed653fd64aeeab
  }
  
  const markdown_accept = "Accept: text/markdown,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7";
-@@ -340,6 +345,21 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -306,6 +311,10 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+ 
+     if (resolveWaitUntil(opts)) |wu| {
+         try runner.waitForAll(opts.wait_ms, .{ .until = wu });
++        // snitchmd: `settled` can return on a bot challenge page before its JS passes it.
++        for (pages.items) |page| {
++            try waitOutChallenge(&runner, page, remainingMs(timer, opts.wait_ms), wu);
++        }
+     }
+ 
+     // One slot per page; the first failure sticks.
+@@ -340,6 +349,21 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
          }
      }
  
@@ -1016,7 +1027,43 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..ae02ac0c9bd51d6f98ed653fd64aeeab
      var http_error = false;
      for (pages.items, errors) |page, *err| {
          const frame = page.frame() orelse {
-@@ -549,7 +569,8 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
+@@ -409,6 +433,35 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+ /// same cookies, robots and proxy) and swaps it in for the page when it loads
+ /// as markdown, marking it in `followed`. Otherwise the page is kept and
+ /// converted as usual.
++/// snitchmd: a bot challenge page passes itself by navigating on. Waits for
++/// that navigation, then for `until` on the new page. When `timeout_ms` runs
++/// out first, the challenge page stays and is reported as it is.
++fn waitOutChallenge(runner: *Session.Runner, page: Session.PageHandle, timeout_ms: u32, until: Config.WaitUntil) !void {
++    const frame = page.frame() orelse return;
++    if (!looksLikeChallenge(frame)) return;
++    const Passed = struct {
++        page: Session.PageHandle,
++        pub fn met(self: @This()) !bool {
++            const f = self.page.frame() orelse return true;
++            return !looksLikeChallenge(f) and f._parse_state != .pre;
++        }
++    };
++    const timer: std.Io.Timestamp = .now(io, .boot);
++    runner.waitUntil(page.frame_id, timeout_ms, Passed{ .page = page }) catch |err| switch (err) {
++        error.Timeout => return,
++        else => return err,
++    };
++    try runner.waitForFrame(page.frame_id, remainingMs(timer, timeout_ms), .{ .until = until });
++}
++
++/// A challenge Lightpanda names by its headers, or a bare 403/429: Tumblr's and
++/// DataDome's checks send no provider header.
++fn looksLikeChallenge(frame: *const Frame) bool {
++    if (frame._bot_challenge != null) return true;
++    const status = frame._http_status orelse return false;
++    return status == 403 or status == 429;
++}
++
+ fn followMarkdownAlternates(session: *Session, pages: []Session.PageHandle, errors: []const ?anyerror, timeout_ms: u32, followed: []bool) !void {
+     const arena = session.arena.allocator();
+     const alternates = try arena.alloc(?Session.PageHandle, pages.len);
+@@ -549,7 +602,8 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
      const state = try RenderTree.resolve(arena.allocator(), try dumpRoot(frame, opts.selector), opts.dump.strip, frame);
      switch (mode) {
          .html => try dump.render(state, opts.dump, writer, frame),
@@ -1026,7 +1073,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..ae02ac0c9bd51d6f98ed653fd64aeeab
          .png => {
              _ = try screenshot.png(arena.allocator(), state, pngOpts(frame), writer, frame);
          },
-@@ -585,6 +606,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
+@@ -585,6 +639,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
  
  // Writes a single page's result object. Framing (the enclosing array and any
  // separators / trailing newline) is the caller's responsibility.
@@ -1049,7 +1096,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..ae02ac0c9bd51d6f98ed653fd64aeeab
  fn writeJsonEnvelope(writer: *std.Io.Writer, frame: ?*Frame, dump_mode: ?Config.DumpFormat, content: anytype, err: ?anyerror) !void {
      const meta: ?Frame.HttpMetadata = if (frame) |f| f.httpMetadata() else null;
      try std.json.Stringify.value(.{
-@@ -854,7 +891,8 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -854,7 +924,8 @@ test "fetch: a markdown dump asks the server for markdown" {
  
      aw.clearRetainingCapacity();
      try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, not_asked.frame().?, false, &aw.writer);
@@ -1059,6 +1106,36 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..ae02ac0c9bd51d6f98ed653fd64aeeab
  
      // Injected scripts run against the DOM too.
      var scripts: std.ArrayList([]const u8) = .empty;
+@@ -862,6 +933,29 @@ test "fetch: a markdown dump asks the server for markdown" {
+     try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
+ }
+ 
++test "fetch: waitOutChallenge waits for a challenge page to pass" {
++    const session = testing.test_session;
++    defer session.closeAllPages();
++
++    const urls = [_][:0]const u8{
++        "http://127.0.0.1:9582/challenge/cloudflare/slow-pass",
++        "http://127.0.0.1:9582/challenge/aws/slow-pass",
++        "http://127.0.0.1:9582/challenge/unnamed/slow-pass",
++    };
++    for (urls) |url| {
++        const page = try session.createPage();
++        try page.navigate(url, navigateOpts(.{ .dump = .{} }));
++        var runner = session.runner(.{});
++        try runner.waitForAll(2000, .{ .until = .settled });
++        // `settled` alone stops on the challenge.
++        try testing.expect(looksLikeChallenge(page.frame().?));
++
++        try waitOutChallenge(&runner, page, 2000, .settled);
++        try testing.expectString("http://127.0.0.1:9582/challenge/passed", page.frame().?.url);
++        page.close();
++    }
++}
++
+ test "fetch: followMarkdownAlternates keeps a page that failed" {
+     const session = testing.test_session;
+     defer session.closeAllPages();
 diff --git a/src/main.zig b/src/main.zig
 index 68a3ba101ec9cc7d82523636dce6dd05ef9cd8da..4a0f249795b75742bfa9bfb1bb7fe0aefde93e99 100644
 --- a/src/main.zig
@@ -2634,10 +2711,20 @@ index 3a7a9583e8b36c7423cbbdc77e9c8a9d7974da9f..5e873f35fab704bc0204df47bc671e04
  
  pub const Telemetry = TelemetryT(@import("lightpanda.zig"));
 diff --git a/src/test_routes.zig b/src/test_routes.zig
-index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..d028f846dd07cc1d9a0bac37f1714f887526c2d0 100644
+index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..f6ea46923d7f892e42fc912cac3a57b411e2330c 100644
 --- a/src/test_routes.zig
 +++ b/src/test_routes.zig
-@@ -548,6 +548,25 @@ pub fn handle(req: *std.http.Server.Request) !void {
+@@ -37,6 +37,9 @@ var sse_reconnect_hits = std.atomic.Value(usize).init(0);
+ // tells the challenge (first request) from the retry (second).
+ var auth_proxy_challenged = std.atomic.Value(bool).init(false);
+ 
++// snitchmd: a bot challenge page whose JS passes it after 300 ms.
++const slow_pass_html = "<title>Just a moment...</title><script>setTimeout(() => location.replace('/challenge/passed'), 300)</script>";
++
+ /// A `/src/browser/tests/` load with `held=1` in its query waits while this is
+ /// set, so a test can keep a load in flight exactly as long as it needs.
+ pub var hold_loads = std.atomic.Value(bool).init(false);
+@@ -548,6 +551,54 @@ pub fn handle(req: *std.http.Server.Request) !void {
          });
      }
  
@@ -2648,6 +2735,35 @@ index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..d028f846dd07cc1d9a0bac37f1714f88
 +            .extra_headers = &.{
 +                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
 +                .{ .name = "x-vercel-mitigated", .value = "challenge" },
++            },
++        });
++    }
++
++    // snitchmd: challenge pages that pass after 300 ms, past the timeouts `settled` waits for.
++    if (std.mem.eql(u8, path, "/challenge/cloudflare/slow-pass")) {
++        return req.respond(slow_pass_html, .{
++            .status = .forbidden,
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++                .{ .name = "cf-mitigated", .value = "challenge" },
++            },
++        });
++    }
++    if (std.mem.eql(u8, path, "/challenge/aws/slow-pass")) {
++        return req.respond(slow_pass_html, .{
++            .status = .accepted,
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++                .{ .name = "x-amzn-waf-action", .value = "challenge" },
++            },
++        });
++    }
++    // A 403 with no provider header, like Tumblr's and DataDome's checks.
++    if (std.mem.eql(u8, path, "/challenge/unnamed/slow-pass")) {
++        return req.respond(slow_pass_html, .{
++            .status = .forbidden,
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
 +            },
 +        });
 +    }

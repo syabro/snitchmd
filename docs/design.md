@@ -81,7 +81,9 @@ remains available under `--dump markdown_full`.
 ### Wait for the page to settle
 
 `snitchmd URL` waits for the load event and the requests and short timers started by page-load
-work. Background polling and WebSockets can continue after fetch returns. With `--script` or
+work. Background polling and WebSockets can continue after fetch returns. When the page is a bot
+challenge (Cloudflare, AWS WAF, or Vercel by their headers, or any 403 or 429), fetch keeps waiting
+until the challenge's JS navigates to the real page, then waits for that page. With `--script` or
 `--script-file`, fetch defaults to `done` so asynchronous work started by the script can finish.
 `--wait-until` selects the wait condition explicitly. `--wait-ms` sets the time limit.
 
