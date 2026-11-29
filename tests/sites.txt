@@ -1,5 +1,5 @@
 # Sites for tests/sites.bats, one URL per line. Descriptions and results: docs/sites.md.
-# DataDome sites go last: DataDome flags an IP after ~25 daily requests per domain.
+# DataDome flags an IP after ~25 daily requests per domain, so its sites are commented out below.
 https://www.newyorker.com/
 https://www.theatlantic.com/
 https://www.bloomberg.com/
@@ -30,6 +30,7 @@ https://www.goodreads.com/book/show/5470.1984
 https://soundcloud.com/soundcloud
 https://www.flickr.com/explore
 https://imgur.com/
-https://www.nytimes.com/
-https://www.wsj.com/
-https://www.nytimes.com/athletic/7810763/2026/11/25/nfl-news-rumors-latest-updates/
+# DataDome sites: run at most once a day; uncomment for that run only.
+# https://www.nytimes.com/
+# https://www.wsj.com/
+# https://www.nytimes.com/athletic/7810763/2026/11/25/nfl-news-rumors-latest-updates/
