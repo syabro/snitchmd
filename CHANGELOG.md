@@ -7,6 +7,18 @@ and the project uses [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-11-29
+
+### Changed
+
+- `snitchmd URL` returns once the load event fires and the requests and short timers started by
+  page load finish (`--wait-until settled`), instead of waiting up to 30 s. With `--script` or
+  `--script-file`, fetch still defaults to `done`.
+
+### Fixed
+
+- `snitchmd --help` lists each command with its description again, so shell completion shows them.
+
 ## [2.2.0] — 2026-11-26
 
 ### Added
