@@ -5,7 +5,7 @@ All notable changes to snitchmd are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [SemVer](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.4.0] — 2026-11-30
 
 ### Added
 
@@ -14,6 +14,11 @@ and the project uses [SemVer](https://semver.org/spec/v2.0.0.html).
   Own rules go in `rules.local.json` next to it, are never overwritten, and win over downloaded ones.
 - Reddit rules: subreddit feeds wait for the second batch of posts (3 posts before, about 60 now),
   and promoted `alb.reddit.com` links are dropped from feeds and posts.
+
+### Fixed
+
+- An empty `SNITCHMD_CACHE_DIR`, `XDG_CACHE_HOME` or `HOME` no longer puts the cache in the current
+  directory.
 
 ## [2.3.0] — 2026-11-29
 
