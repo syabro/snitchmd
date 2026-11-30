@@ -889,7 +889,7 @@ index 2a4adbecdc42f0abd32620d723e08c452ec3a939..4a10f1c2bbc6618212fd29121c988b34
  
          /// Turns a snake_case string to kebab-case in comptime.
 diff --git a/src/help.zon b/src/help.zon
-index 1ba73157aac2fc060431a9587daa4c77b528e9f4..78797ea0894bdb0f952092a0bc306a37005c08ca 100644
+index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa3da524d7 100644
 --- a/src/help.zon
 +++ b/src/help.zon
 @@ -1,19 +1,37 @@
@@ -1033,7 +1033,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..78797ea0894bdb0f952092a0bc306a37
      \\  --with-base
      \\          Add a <base> tag in dump.
      \\          Defaults to false.
-@@ -437,9 +484,19 @@
+@@ -437,9 +484,20 @@
      \\
      \\options:
      \\  --check
@@ -1052,11 +1052,12 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..78797ea0894bdb0f952092a0bc306a37
 +    \\when it is older than a day; this command refreshes it now. An invalid
 +    \\download leaves the previous copy in place. Your own rules go in
 +    \\rules.local.json in the same directory: they are never overwritten and
-+    \\take precedence over the downloaded ones.
++    \\take precedence over the downloaded ones, so an own rule with a broad
++    \\path also replaces the downloaded rules for that host.
      ,
      .completion =
      \\usage: {0s} completion <bash | fish | zsh>
-@@ -629,7 +686,7 @@
+@@ -629,7 +687,7 @@
      \\          Allowed values: "pretty", "logfmt".
      \\  --log-level <LEVEL>
      \\          The log level.
@@ -1065,7 +1066,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..78797ea0894bdb0f952092a0bc306a37
      \\          Allowed values: "debug", "info", "warn", "error", "fatal".
      \\  --obey-robots
      \\          Fetches and obeys robots.txt of the target page.
-@@ -649,9 +706,9 @@
+@@ -649,9 +707,9 @@
      \\          Time zone used by Date and Intl, e.g. Europe/Paris or UTC.
      \\          Defaults to the host time zone.
      \\  --user-agent <STRING>
@@ -2802,10 +2803,10 @@ index 0000000000000000000000000000000000000000..2040b4b14d712ae56aa39e1349f67c58
 +}
 diff --git a/src/site_rules.zig b/src/site_rules.zig
 new file mode 100644
-index 0000000000000000000000000000000000000000..19200bfd013cb16ac5995ea1f91d84ea25fab683
+index 0000000000000000000000000000000000000000..0de459bec89faa6db55feb7d8176ebcbd24653d0
 --- /dev/null
 +++ b/src/site_rules.zig
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,421 @@
 +// snitchmd: per-site extraction rules. `rules.json` in the snitchmd repository
 +// lists rules matched by URL host and path; each can wait for content, pick the
 +// subtree to extract and drop elements before Markdown extraction. snitchmd
@@ -2855,7 +2856,8 @@ index 0000000000000000000000000000000000000000..19200bfd013cb16ac5995ea1f91d84ea
 +
 +pub const Rules = struct {
 +    rules: []const Rule = &.{},
-+    /// sha256 of the rules file in use; null when no rules are in use.
++    /// sha256 of the rules in use (both files' digests hashed together when
++    /// both exist); null when no rules are in use.
 +    digest: ?[Sha256.digest_length]u8 = null,
 +};
 +
@@ -2922,15 +2924,13 @@ index 0000000000000000000000000000000000000000..19200bfd013cb16ac5995ea1f91d84ea
 +    const path = (localPath(arena) catch null) orelse return .{};
 +    refreshIfStale(arena, config, path);
 +    const downloaded = load(arena, path);
-+    const own_path = ownPath(arena, path) catch return downloaded;
++    const own_path = std.fs.path.join(arena, &.{ std.fs.path.dirname(path).?, own_file }) catch return downloaded;
 +    return combine(arena, load(arena, own_path), downloaded) catch downloaded;
 +}
 +
-+/// `rules.local.json` next to the downloaded copy: never downloaded or
++/// The user's own rules, next to the downloaded copy: never downloaded or
 +/// overwritten.
-+fn ownPath(arena: Allocator, path: []const u8) ![]const u8 {
-+    return std.fs.path.join(arena, &.{ std.fs.path.dirname(path) orelse ".", "rules.local.json" });
-+}
++const own_file = "rules.local.json";
 +
 +/// The user's own rules go first, so they win over downloaded ones for the
 +/// same page. The digest covers both files.
@@ -3196,11 +3196,14 @@ index 0000000000000000000000000000000000000000..19200bfd013cb16ac5995ea1f91d84ea
 +    try tmp.dir.writeFile(lp.io, .{ .sub_path = "rules.json", .data = "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"content\": \"#downloaded\"}, {\"host\": \"f.com\", \"path\": \"/\"}]}" });
 +    const downloaded = load(a, path);
 +    // No own file: the downloaded rules as they are.
-+    const without = try combine(a, load(a, try ownPath(a, path)), downloaded);
++    const own_path = try std.fs.path.join(a, &.{ dir, own_file });
++    const without = try combine(a, load(a, own_path), downloaded);
 +    try testing.expectEqual(downloaded.digest.?, without.digest.?);
 +
 +    try tmp.dir.writeFile(lp.io, .{ .sub_path = "rules.local.json", .data = "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"content\": \"#own\"}]}" });
-+    const own = load(a, try ownPath(a, path));
++    const own = load(a, own_path);
++    // No downloaded copy (offline first run): the own rules alone.
++    try testing.expectEqual(own.digest.?, (try combine(a, own, .{})).digest.?);
 +    const both = try combine(a, own, downloaded);
 +    try testing.expectEqualStrings("#own", match(both, "https://e.com/x").?.content.?);
 +    try testing.expect(match(both, "https://f.com/") != null);
