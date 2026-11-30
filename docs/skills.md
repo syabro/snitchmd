@@ -41,10 +41,15 @@ The installer prints one line per agent: where the skill was installed or refres
   - Download and write failures are reported per agent, and the other agents still get the skill
   - A machine with no supported agent gets an explicit "not installed" line
 
-- [ ] SKL-019 Describe automatic skill use in Claude Code
+- [x] SKL-019 Describe automatic skill use in Claude Code
   The landing page tells Claude Code users how to use the skill without promising a manual slash command.
 
   DoD: replace the landing page’s `/snitchmd` wording with a concrete example: ask Claude Code to read a web page, and it can select the `snitchmd` skill automatically. With `user-invocable: false`, `/snitchmd` is not a manual slash command. No flag change is required.
+
+  **Implemented:**
+  - The "Ready for AI agents" block no longer mentions `/snitchmd`
+  - It shows the real use: ask Claude Code to “read example.com”, and it picks the skill on its own
+  - Checked at desktop, tablet and phone widths in both themes: no overflow, the block keeps the height of its neighbours
 
 - [ ] SKL-021 Update the stale Docker skill page on `skills.sh`
   The `skills.sh` catalog entry matches the current single-binary setup in `skills/snitchmd/SKILL.md`.
