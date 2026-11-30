@@ -3178,10 +3178,10 @@ index 0000000000000000000000000000000000000000..ef7d23648092068b2e371a0a7441ee47
 +}
 diff --git a/src/snitchmd.zig b/src/snitchmd.zig
 new file mode 100644
-index 0000000000000000000000000000000000000000..b82e55f48dc080230f60f94372f2b670385c3f73
+index 0000000000000000000000000000000000000000..7add84e6480ab70fa2083b0064abf4d3462d3b59
 --- /dev/null
 +++ b/src/snitchmd.zig
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,214 @@
 +// snitchmd: what `snitchmd URL` adds around a Markdown dump of one URL —
 +// the result cache, the stderr summary, `--json` in the snitchmd v1 format,
 +// `--html-output` and exit code 2 for a page without main content.
@@ -3376,11 +3376,18 @@ index 0000000000000000000000000000000000000000..b82e55f48dc080230f60f94372f2b670
 +    return try std.fs.path.join(arena, &.{ dir, name });
 +}
 +
++/// Empty variables count as unset: an empty value would give a path relative
++/// to the current directory.
 +fn cacheDir(arena: std.mem.Allocator) !?[]const u8 {
-+    if (std.c.getenv("SNITCHMD_CACHE_DIR")) |dir| return std.mem.span(dir);
-+    if (std.c.getenv("XDG_CACHE_HOME")) |dir| return try std.fs.path.join(arena, &.{ std.mem.span(dir), "snitchmd" });
-+    const home = std.c.getenv("HOME") orelse return null;
-+    return try std.fs.path.join(arena, &.{ std.mem.span(home), ".cache", "snitchmd" });
++    if (env("SNITCHMD_CACHE_DIR")) |dir| return dir;
++    if (env("XDG_CACHE_HOME")) |dir| return try std.fs.path.join(arena, &.{ dir, "snitchmd" });
++    const home = env("HOME") orelse return null;
++    return try std.fs.path.join(arena, &.{ home, ".cache", "snitchmd" });
++}
++
++fn env(name: [:0]const u8) ?[]const u8 {
++    const value = std.mem.span(std.c.getenv(name) orelse return null);
++    return if (value.len > 0) value else null;
 +}
 +
 +fn isOneOf(arg: []const u8, names: []const []const u8) bool {
