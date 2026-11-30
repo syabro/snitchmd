@@ -889,7 +889,7 @@ index 2a4adbecdc42f0abd32620d723e08c452ec3a939..4a10f1c2bbc6618212fd29121c988b34
  
          /// Turns a snake_case string to kebab-case in comptime.
 diff --git a/src/help.zon b/src/help.zon
-index 1ba73157aac2fc060431a9587daa4c77b528e9f4..50c6bcae2fe0a939ab696671c0b7d6a28f32fea8 100644
+index 1ba73157aac2fc060431a9587daa4c77b528e9f4..78797ea0894bdb0f952092a0bc306a37005c08ca 100644
 --- a/src/help.zon
 +++ b/src/help.zon
 @@ -1,19 +1,37 @@
@@ -1033,7 +1033,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..50c6bcae2fe0a939ab696671c0b7d6a2
      \\  --with-base
      \\          Add a <base> tag in dump.
      \\          Defaults to false.
-@@ -437,9 +484,17 @@
+@@ -437,9 +484,19 @@
      \\
      \\options:
      \\  --check
@@ -1050,11 +1050,13 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..50c6bcae2fe0a939ab696671c0b7d6a2
 +    \\repository) into ~/.config/snitchmd/rules.json, or
 +    \\$XDG_CONFIG_HOME/snitchmd/rules.json. {0s} refreshes this copy by itself
 +    \\when it is older than a day; this command refreshes it now. An invalid
-+    \\download leaves the previous copy in place.
++    \\download leaves the previous copy in place. Your own rules go in
++    \\rules.local.json in the same directory: they are never overwritten and
++    \\take precedence over the downloaded ones.
      ,
      .completion =
      \\usage: {0s} completion <bash | fish | zsh>
-@@ -629,7 +684,7 @@
+@@ -629,7 +686,7 @@
      \\          Allowed values: "pretty", "logfmt".
      \\  --log-level <LEVEL>
      \\          The log level.
@@ -1063,7 +1065,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..50c6bcae2fe0a939ab696671c0b7d6a2
      \\          Allowed values: "debug", "info", "warn", "error", "fatal".
      \\  --obey-robots
      \\          Fetches and obeys robots.txt of the target page.
-@@ -649,9 +704,9 @@
+@@ -649,9 +706,9 @@
      \\          Time zone used by Date and Intl, e.g. Europe/Paris or UTC.
      \\          Defaults to the host time zone.
      \\  --user-agent <STRING>
@@ -2800,10 +2802,10 @@ index 0000000000000000000000000000000000000000..2040b4b14d712ae56aa39e1349f67c58
 +}
 diff --git a/src/site_rules.zig b/src/site_rules.zig
 new file mode 100644
-index 0000000000000000000000000000000000000000..ef7d23648092068b2e371a0a7441ee47d92bb92e
+index 0000000000000000000000000000000000000000..19200bfd013cb16ac5995ea1f91d84ea25fab683
 --- /dev/null
 +++ b/src/site_rules.zig
-@@ -0,0 +1,372 @@
+@@ -0,0 +1,419 @@
 +// snitchmd: per-site extraction rules. `rules.json` in the snitchmd repository
 +// lists rules matched by URL host and path; each can wait for content, pick the
 +// subtree to extract and drop elements before Markdown extraction. snitchmd
@@ -2913,12 +2915,35 @@ index 0000000000000000000000000000000000000000..ef7d23648092068b2e371a0a7441ee47
 +    };
 +}
 +
-+/// The rules for `snitchmd URL`: the local copy, refreshed first when stale.
-+/// libcurl's global state must be initialized (App does it).
++/// The rules for `snitchmd URL`: the user's own `rules.local.json` first, then
++/// the downloaded copy, refreshed first when stale. libcurl's global state
++/// must be initialized (App does it).
 +pub fn forFetch(arena: Allocator, config: *const lp.Config) Rules {
 +    const path = (localPath(arena) catch null) orelse return .{};
 +    refreshIfStale(arena, config, path);
-+    return load(arena, path);
++    const downloaded = load(arena, path);
++    const own_path = ownPath(arena, path) catch return downloaded;
++    return combine(arena, load(arena, own_path), downloaded) catch downloaded;
++}
++
++/// `rules.local.json` next to the downloaded copy: never downloaded or
++/// overwritten.
++fn ownPath(arena: Allocator, path: []const u8) ![]const u8 {
++    return std.fs.path.join(arena, &.{ std.fs.path.dirname(path) orelse ".", "rules.local.json" });
++}
++
++/// The user's own rules go first, so they win over downloaded ones for the
++/// same page. The digest covers both files.
++fn combine(arena: Allocator, own: Rules, downloaded: Rules) !Rules {
++    const own_digest = own.digest orelse return downloaded;
++    const downloaded_digest = downloaded.digest orelse return own;
++    var hasher = Sha256.init(.{});
++    hasher.update(&own_digest);
++    hasher.update(&downloaded_digest);
++    return .{
++        .rules = try std.mem.concat(arena, Rule, &.{ own.rules, downloaded.rules }),
++        .digest = hasher.finalResult(),
++    };
 +}
 +
 +/// `snitchmd rules-update`: downloads the rules now. On failure the previous
@@ -3157,6 +3182,30 @@ index 0000000000000000000000000000000000000000..ef7d23648092068b2e371a0a7441ee47
 +        const feed = match(rules, try std.mem.concatWithSentinel(arena.allocator(), u8, &.{ origin, "/r/programming/" }, 0)).?;
 +        try testing.expectEqual(2, feed.waitFor.?.minCount);
 +    }
++}
++
++test "site_rules: own rules win over downloaded ones and change the digest" {
++    var tmp = testing.tmpDir(.{});
++    defer tmp.cleanup();
++    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++
++    const dir = try tmp.dir.realPathFileAlloc(lp.io, ".", a);
++    const path = try std.fs.path.join(a, &.{ dir, "rules.json" });
++    try tmp.dir.writeFile(lp.io, .{ .sub_path = "rules.json", .data = "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"content\": \"#downloaded\"}, {\"host\": \"f.com\", \"path\": \"/\"}]}" });
++    const downloaded = load(a, path);
++    // No own file: the downloaded rules as they are.
++    const without = try combine(a, load(a, try ownPath(a, path)), downloaded);
++    try testing.expectEqual(downloaded.digest.?, without.digest.?);
++
++    try tmp.dir.writeFile(lp.io, .{ .sub_path = "rules.local.json", .data = "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"content\": \"#own\"}]}" });
++    const own = load(a, try ownPath(a, path));
++    const both = try combine(a, own, downloaded);
++    try testing.expectEqualStrings("#own", match(both, "https://e.com/x").?.content.?);
++    try testing.expect(match(both, "https://f.com/") != null);
++    try testing.expect(!std.mem.eql(u8, &both.digest.?, &downloaded.digest.?));
++    try testing.expect(!std.mem.eql(u8, &both.digest.?, &own.digest.?));
 +}
 +
 +test "site_rules: load ignores a missing or invalid file" {

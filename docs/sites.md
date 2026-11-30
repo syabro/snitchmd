@@ -192,6 +192,18 @@ network fetching.
   - `--dump-selector`, `--wait-selector`, `--wait-script` and `--script` override the matching parts of a rule; a missing `content` element falls back to the whole page with a warning
   - the rules digest is part of the Markdown cache key
 
+- [x] SIT-026 Keep the user's own site rules across daily updates		#extraction
+  Own site rules in `rules.local.json` survive the daily rules download and win over downloaded rules.
+
+  The downloaded `rules.json` is replaced once a day, so a rule added to it by hand is lost.
+
+  DoD: a rule in `~/.config/snitchmd/rules.local.json` applies to a matching page, takes precedence over a downloaded rule for the same page, and stays after `snitchmd rules-update`.
+
+  **Implemented:**
+  - `rules.local.json` next to the downloaded copy, same format, never downloaded or overwritten
+  - its rules are checked before the downloaded ones; a change to it invalidates cached results
+  - an invalid file is reported on stderr and ignored
+
 - [ ] SIT-025 Return Reddit post comments in the Markdown		#extraction
   Reddit post pages give the post together with its discussion.
 

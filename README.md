@@ -82,7 +82,7 @@ Some sites need a site-specific wait or cleanup. [`rules.json`](rules.json) list
 - `content` — CSS selector of the subtree to extract.
 - `remove` — CSS selectors of elements to drop before extraction (for example, Reddit's promoted `alb.reddit.com` links).
 
-snitchmd keeps a copy in `${XDG_CONFIG_HOME:-$HOME/.config}/snitchmd/rules.json` and downloads the current `rules.json` from this repository when the copy is missing or older than a day. A failed download keeps the previous copy and is retried no sooner than an hour later (`rules.json.attempt` next to the copy records the last try). `snitchmd rules-update` downloads it now, without waiting. `--dump-selector` replaces a rule's `content`, and `--wait-selector`, `--wait-script` or `--script` replace its `waitFor`. A changed rules file invalidates cached results.
+snitchmd keeps a copy in `${XDG_CONFIG_HOME:-$HOME/.config}/snitchmd/rules.json` and downloads the current `rules.json` from this repository when the copy is missing or older than a day. A failed download keeps the previous copy and is retried no sooner than an hour later (`rules.json.attempt` next to the copy records the last try). `snitchmd rules-update` downloads it now, without waiting. Put your own rules in `rules.local.json` in the same directory, in the same format: snitchmd never downloads or overwrites it, and its rules are checked before the downloaded ones. `--dump-selector` replaces a rule's `content`, and `--wait-selector`, `--wait-script` or `--script` replace its `waitFor`. A changed rules file invalidates cached results.
 
 ## Troubleshooting
 

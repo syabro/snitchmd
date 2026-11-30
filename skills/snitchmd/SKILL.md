@@ -25,7 +25,8 @@ Results with quality below 0.5 are printed but not cached (`(not cached: low qua
 `--json`, `--html-output` and `--dump-max-bytes` share the cache entry.
 
 **Site rules.** Some sites (Reddit) get a built-in wait or cleanup from `rules.json`, refreshed once a
-day; `snitchmd rules-update` refreshes it now. `--dump-selector` and `--wait-selector` override a rule.
+day; `snitchmd rules-update` refreshes it now. Own rules go in `rules.local.json` next to the copy and
+win over downloaded ones. `--dump-selector` and `--wait-selector` override a rule.
 
 **Exit codes.** `0` success, `1` error (network, browser, bad option, bot challenge; message on stderr),
 `2` no main content (a loading shell, a wall, or an empty page), `22` HTTP status 400 or higher.
