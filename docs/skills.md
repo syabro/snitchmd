@@ -12,6 +12,8 @@
 
 A missing skills directory is created. Config directories are never created. A copy left by an earlier install is refreshed even if its agent is gone. `install.sh --uninstall` removes the skill from all three locations.
 
+The installer prints one line per agent: where the skill was installed or refreshed, or why it was skipped. A missing config directory is reported on stdout; a failed download or a `SKILL.md` that could not be written goes to stderr. With no agent found it says so. These lines are informational: the installer's exit status reflects the binary install, not the skill. Installation never asks questions.
+
 # Tasks
 
 - [x] SKL-017 Detect each agent before installing the skill
@@ -27,12 +29,17 @@ A missing skills directory is created. Config directories are never created. A c
   - Copies from earlier installs are refreshed, so no stale skill stays visible
   - Checked in isolated home folders for each agent alone, no agents, and an old leftover copy
 
-- [ ] SKL-018 Report where the skill was installed or why it was skipped
+- [x] SKL-018 Report where the skill was installed or why it was skipped
   The installer output tells the user which clients can use the skill and why others did not receive it.
 
   User decision: keep installation non-interactive.
 
   DoD: print the destination path on success and a reason for each skipped client. Provide an explicit result even when no supported client is detected.
+
+  **Implemented:**
+  - Each agent gets a line: the installed `SKILL.md` path, or the reason it was skipped
+  - Download and write failures are reported per agent, and the other agents still get the skill
+  - A machine with no supported agent gets an explicit "not installed" line
 
 - [ ] SKL-019 Describe automatic skill use in Claude Code
   The landing page tells Claude Code users how to use the skill without promising a manual slash command.

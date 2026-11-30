@@ -10,9 +10,14 @@ SKILL_URL="https://raw.githubusercontent.com/syabro/snitchmd/master/skills/snitc
 LOCAL_BIN="$HOME/.local/bin"
 SYSTEM_TARGET="/usr/local/bin/snitchmd"
 LOCAL_TARGET="$LOCAL_BIN/snitchmd"
-# AGENT_DIRS[i] is an agent's config directory and SKILL_DIRS[i] is where that
-# agent reads skills; keep both lists in the same order. ~/.agents/skills is the
-# shared location that Codex reads (Cursor reads it too).
+# AGENT_DIRS[i] is the config directory of agent AGENT_NAMES[i] and SKILL_DIRS[i]
+# is where it reads skills; keep the three lists in the same order.
+# ~/.agents/skills is the shared location that Codex reads (Cursor reads it too).
+AGENT_NAMES=(
+  "Claude Code"
+  "Codex"
+  "Cursor"
+)
 AGENT_DIRS=(
   "$HOME/.claude"
   "$HOME/.codex"
@@ -41,26 +46,36 @@ uninstall() {
 install_skill() {
   # Install for each agent that is set up, and refresh any copy installed
   # earlier, so no stale skill stays discoverable.
-  local targets=()
+  local agents=()
   for i in "${!AGENT_DIRS[@]}"; do
-    if [[ -d "${AGENT_DIRS[$i]}" || -d "${SKILL_DIRS[$i]}/snitchmd" ]]; then
-      targets+=("${SKILL_DIRS[$i]}")
+    if [[ -d "${AGENT_DIRS[$i]}" || -f "${SKILL_DIRS[$i]}/snitchmd/SKILL.md" ]]; then
+      agents+=("$i")
+    else
+      echo "Skipped skill for ${AGENT_NAMES[$i]}: ${AGENT_DIRS[$i]} not found."
     fi
   done
-  if [[ ${#targets[@]} -eq 0 ]]; then
+  if [[ ${#agents[@]} -eq 0 ]]; then
+    echo "No supported agent found; the skill was not installed."
     return 0
   fi
 
-  local skill_tmp
+  local skill_tmp skill_file
   skill_tmp="$(mktemp)"
   if curl -fsSL "$SKILL_URL" -o "$skill_tmp"; then
-    for dir in "${targets[@]}"; do
-      mkdir -p "$dir/snitchmd"
-      cp "$skill_tmp" "$dir/snitchmd/SKILL.md"
-      echo "Installed skill to $dir/snitchmd/SKILL.md"
+    for i in "${agents[@]}"; do
+      skill_file="${SKILL_DIRS[$i]}/snitchmd/SKILL.md"
+      if ! mkdir -p "${SKILL_DIRS[$i]}/snitchmd" || ! cp "$skill_tmp" "$skill_file"; then
+        echo "Skipped skill for ${AGENT_NAMES[$i]}: could not write $skill_file." >&2
+      elif [[ -d "${AGENT_DIRS[$i]}" ]]; then
+        echo "Installed skill for ${AGENT_NAMES[$i]} to $skill_file"
+      else
+        echo "Refreshed the skill installed earlier at $skill_file"
+      fi
     done
   else
-    echo "snitchmd: skipped skill install (failed to download SKILL.md)." >&2
+    for i in "${agents[@]}"; do
+      echo "Skipped skill for ${AGENT_NAMES[$i]}: failed to download SKILL.md." >&2
+    done
   fi
   rm -f "$skill_tmp"
 }
