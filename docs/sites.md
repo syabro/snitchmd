@@ -204,9 +204,14 @@ network fetching.
   - its rules are checked before the downloaded ones; a change to it invalidates cached results
   - an invalid file is reported on stderr and ignored
 
-- [ ] SIT-025 Return Reddit post comments in the Markdown		#extraction
+- [x] SIT-025 Return Reddit post comments in the Markdown		#extraction
   Reddit post pages give the post together with its discussion.
 
-  On https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/ the post shows 42 comments, but the DOM snitchmd gets has only 12 `shreddit-comment` elements with author, date and score and no comment text. The same holds with the `settled` wait and with `--wait-until done --wait-ms 20000`. It is not known yet whether Reddit does not send the text to this client or Lightpanda loses it.
+  On https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/ the post shows 42 comments, but the DOM snitchmd gets had only 12 `shreddit-comment` elements with author, date and score and no comment text. The same held with the `settled` wait and with `--wait-until done --wait-ms 20000`. Lightpanda dropped every element carrying a `slot` attribute outside shadow-slot projection, hiding Reddit's light-DOM comment bodies and nested replies.
 
   DoD: `snitchmd https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` returns the post and the text of its comments.
+
+  **Implemented:**
+  - elements carrying a `slot` attribute outside shadow-host light DOM now render in HTML, Markdown, and clutter-filtered dumps instead of being dropped
+  - `snitchmd https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` now returns the post and all 25 SSR comments (10,854 chars, quality 0.75, no `alb.reddit.com` ad links); the remaining comments stay behind Reddit's lazy-loaded "more replies" links
+  - unassigned light-DOM children of real shadow hosts remain omitted

@@ -375,6 +375,53 @@ index 2c753a6a0cff219fe12b684bf2e88b0b98c3f071..f043905584a7063ba59670f3c76bb4e3
 +    try std.testing.expectEqualStrings("snitchmd 2.0.1 is running, 2.1.0 is available: " ++ url, try std.fmt.bufPrint(&buf, "{f}", .{describe("2.0.1", "2.1.0", url)}));
 +    try std.testing.expectEqualStrings("snitchmd version unknown, latest release is 2.1.0: " ++ url, try std.fmt.bufPrint(&buf, "{f}", .{describe("dev", "2.1.0", url)}));
 +}
+diff --git a/src/browser/RenderTree.zig b/src/browser/RenderTree.zig
+index 7fa000be7a6019c8941e4a2be78a2c1585f8483e..503fbfe916e5f0a85031f90b7ae9a55486c39c7d 100644
+--- a/src/browser/RenderTree.zig
++++ b/src/browser/RenderTree.zig
+@@ -100,7 +100,7 @@ pub const Slotted = struct {
+         while (self.assigned.len > 0) {
+             const node = self.assigned[0];
+             self.assigned = self.assigned[1..];
+-            return self.tree.classify(node, .{ .slotted = true }) orelse {
++            return self.tree.classify(node, .{}) orelse {
+                 self.tree.recordSkipped(node);
+                 continue;
+             };
+@@ -143,15 +143,12 @@ pub fn slotted(self: *const RenderTree, slot: *Slot) Slotted {
+ 
+ const ClassifyOpts = struct {
+     boxed: bool = false,
+-    // Reached through a <slot>'s assignment: the element's own `slot`
+-    // attribute then no longer excludes it.
+-    slotted: bool = false,
+ };
+ 
+ /// How `node` renders, or null when it doesn't.
+ pub fn classify(self: *const RenderTree, node: *Node, opts: ClassifyOpts) ?Child {
+     if (node.is(Element)) |el| {
+-        const d = self.display(el, opts.slotted) orelse return null;
++        const d = self.display(el) orelse return null;
+         return .{ .node = node, .what = .{ .element = d }, .separated = false };
+     }
+     const text_node = node.is(Node.CData.Text) orelse return null;
+@@ -177,7 +174,7 @@ pub fn classify(self: *const RenderTree, node: *Node, opts: ClassifyOpts) ?Child
+     return .{ .node = node, .what = .{ .text = text }, .separated = false };
+ }
+ 
+-fn display(self: *const RenderTree, el: *Element, is_slotted: bool) ?StyleManager.Display {
++fn display(self: *const RenderTree, el: *Element) ?StyleManager.Display {
+     const d = visibleDisplay(el, self.frame) orelse {
+         if (el.asNode() != self.state.root) {
+             return null;
+@@ -187,7 +184,6 @@ fn display(self: *const RenderTree, el: *Element, is_slotted: bool) ?StyleManage
+     if (dump_html.shouldStripElement(el, self.state.strip, self.state.pruned, self.frame)) {
+         return null;
+     }
+-    if (!is_slotted and el.getSlot() != null) return null;
+     return d;
+ }
+ 
 diff --git a/src/browser/Session.zig b/src/browser/Session.zig
 index e6e927035815d3a9e02f2f56fcc6dec0985ddbe9..64c0a5da746ba14014c4c7c9b5e96bbf4f176528 100644
 --- a/src/browser/Session.zig
@@ -400,6 +447,140 @@ index e6e927035815d3a9e02f2f56fcc6dec0985ddbe9..64c0a5da746ba14014c4c7c9b5e96bbf
  browser: *Browser,
  arena: *lp.Arena,
  // Session history, one per top-level browsing context, keyed by its root
+diff --git a/src/browser/clutter.zig b/src/browser/clutter.zig
+index 499080de96e310c0c27791a071143f5923802b74..90a1ee21309dd9e4a007118ef1881630ba8dcba7 100644
+--- a/src/browser/clutter.zig
++++ b/src/browser/clutter.zig
+@@ -988,6 +988,13 @@ test "clutter: the HTML dump leaves out what the markdown dump does" {
+     try testing.expectEqual(null, std.mem.find(u8, out, "INNER_TEMPLATE"));
+ }
+ 
++test "clutter: inert slot elements are kept" {
++    const out = try extract(
++        \\<div class="article"><div slot="comment"><p>
++    ++ prose ++ "</p></div><div slot=\"\"><p>" ++ prose ++ "</p></div></div>");
++    try testing.expectEqual(2, std.mem.count(u8, out, "wild lactobacillaceae"));
++}
++
+ fn extract(html: []const u8) ![]const u8 {
+     const frame = try testing.createFrame();
+     defer testing.test_session.closeAllPages();
+diff --git a/src/browser/dump.zig b/src/browser/dump.zig
+index 4ca66901716eee25dad35bf5ab785907cebf26dc..0db0265f2f498d2520ddbdc9ac54671795a4f1a7 100644
+--- a/src/browser/dump.zig
++++ b/src/browser/dump.zig
+@@ -120,7 +120,7 @@ pub fn deep(node: *Node, opts: Opts, writer: *std.Io.Writer, frame: *Frame) Erro
+ fn _deep(node: *Node, opts: Opts, writer: *std.Io.Writer, frame: *Frame) Error!void {
+     var walk: Walk = .init(opts, writer, frame);
+     defer walk.deinit();
+-    try walk.visit(node, false);
++    try walk.visit(node);
+     return walk.run();
+ }
+ 
+@@ -149,7 +149,7 @@ const Walk = struct {
+ 
+     const Rest = union(enum) {
+         siblings: ?*Node,
+-        // Nodes assigned to a slot. Rendered despite their slot attribute.
++        // Nodes assigned to a slot.
+         assigned: []const *Node,
+         // An iframe's content document (opts.with_frames)
+         document: ?*Node.Document,
+@@ -174,13 +174,13 @@ const Walk = struct {
+             switch (top.rest) {
+                 .siblings => |*cursor| if (cursor.*) |n| {
+                     cursor.* = n.nextSibling();
+-                    try self.visit(n, false);
++                    try self.visit(n);
+                     continue;
+                 },
+                 .assigned => |*nodes| if (nodes.len > 0) {
+                     const n = nodes.*[0];
+                     nodes.* = nodes.*[1..];
+-                    try self.visit(n, true);
++                    try self.visit(n);
+                     continue;
+                 },
+                 .document => |*doc| if (doc.*) |d| {
+@@ -239,7 +239,7 @@ const Walk = struct {
+         try self.open("template", .{ .siblings = shadow.asNode().firstChild() });
+     }
+ 
+-    fn visit(self: *Walk, node: *Node, force_slot: bool) Error!void {
++    fn visit(self: *Walk, node: *Node) Error!void {
+         const opts = self.opts;
+         const writer = self.writer;
+         const frame = self.frame;
+@@ -274,17 +274,6 @@ const Walk = struct {
+                     return;
+                 }
+ 
+-                // When opts.shadow == .rendered, we normally skip any element with
+-                // a slot attribute. Only the "active" element will get rendered into
+-                // the <slot name="X">. force_slot is set when rendering that
+-                // "active" content, in which case we don't want to skip it.
+-                if (force_slot == false and opts.shadow == .rendered) {
+-                    if (el.getSlot()) |_| {
+-                        // Skip - will be rendered by the Slot if it's the active container
+-                        return;
+-                    }
+-                }
+-
+                 try el.format(writer);
+ 
+                 if (opts.shadow == .rendered) {
+@@ -912,6 +901,50 @@ test "dump: shadow modes" {
+     , aw.written());
+ }
+ 
++test "dump: slot attribute outside a shadow host is rendered" {
++    const frame = try testing.createFrame();
++    defer testing.test_session.closeAllPages();
++
++    const doc = frame.window._document;
++    const container = try doc.createElement("div", null, frame);
++    _ = try doc.asNode().appendChild(container.asNode(), frame);
++    try Frame.parse.htmlAsChildren(frame, container.asNode(),
++        \\<details><div slot="comment"><p>top</p><div slot="children"><span slot="">reply</span></div></div></details>
++    );
++
++    var aw: std.Io.Writer.Allocating = .init(testing.allocator);
++    defer aw.deinit();
++
++    try deep(container.asNode(), .{ .shadow = .rendered }, &aw.writer, frame);
++    try testing.expectString(
++        \\<div><details><div slot="comment"><p>top</p><div slot="children"><span slot="">reply</span></div></div></details></div>
++    , aw.written());
++
++    // A scoped dump rooted on an element with a slot attribute renders it too.
++    aw.clearRetainingCapacity();
++    const slotted = container.asNode().firstChild().?.firstChild().?;
++    try deep(slotted, .{ .shadow = .rendered }, &aw.writer, frame);
++    try testing.expectString(
++        \\<div slot="comment"><p>top</p><div slot="children"><span slot="">reply</span></div></div>
++    , aw.written());
++
++    // Inert slot attributes inside a shadow tree and inside an assigned subtree also render.
++    const host = try doc.createElement("div", null, frame);
++    _ = try container.asNode().appendChild(host.asNode(), frame);
++    const shadow = try host.attachShadow(.{ .mode = .open }, frame);
++    try Frame.parse.htmlAsChildren(frame, shadow.asNode(),
++        \\<span slot="in-shadow">S</span><slot name="t"></slot>
++    );
++    try Frame.parse.htmlAsChildren(frame, host.asNode(),
++        \\<div slot="t"><b slot="nested">N</b></div>
++    );
++    aw.clearRetainingCapacity();
++    try deep(host.asNode(), .{ .shadow = .rendered }, &aw.writer, frame);
++    try testing.expectString(
++        \\<div><span slot="in-shadow">S</span><slot name="t"><div slot="t"><b slot="nested">N</b></div></slot></div>
++    , aw.written());
++}
++
+ const frames_dump =
+     \\<!DOCTYPE html>
+     \\<html><head></head><body><p>before</p><iframe srcdoc="&lt;p&gt;inner&lt;/p&gt;&lt;iframe srcdoc='&lt;b&gt;deep&lt;/b&gt;'&gt;&lt;/iframe&gt;">
 diff --git a/src/browser/frame/node_factory.zig b/src/browser/frame/node_factory.zig
 index d62c5884c67afde3a70418cd5e4a1e8d1c96b1a9..283e0faeef59106ae32e2be395e45fc921bdce38 100644
 --- a/src/browser/frame/node_factory.zig
@@ -443,7 +624,7 @@ index d62c5884c67afde3a70418cd5e4a1e8d1c96b1a9..283e0faeef59106ae32e2be395e45fc9
                              }
                          }
 diff --git a/src/browser/markdown.zig b/src/browser/markdown.zig
-index b52540c6a755fc0f01a2b976c95a10412eadfe32..1b78437bd79d6fa08d1203461001b0171becdf6f 100644
+index b52540c6a755fc0f01a2b976c95a10412eadfe32..55585041af6572fdaa0bf2508fe7dafea2bf60b0 100644
 --- a/src/browser/markdown.zig
 +++ b/src/browser/markdown.zig
 @@ -646,7 +646,7 @@ const Context = struct {
@@ -455,6 +636,19 @@ index b52540c6a755fc0f01a2b976c95a10412eadfe32..1b78437bd79d6fa08d1203461001b017
      const doc = node.is(Document) orelse return null;
      if (!std.mem.eql(u8, doc.getContentType(), "text/markdown")) return null;
      const root = doc.getDocumentElement() orelse return null;
+@@ -1462,6 +1462,12 @@ test "browser.markdown: slot fallback content when nothing assigned" {
+     , "Default text\n");
+ }
+ 
++test "browser.markdown: slot attribute outside a shadow host is rendered" {
++    try testMarkdownHTML(
++        \\<div><details open><div slot="comment"><p>top</p><div slot="children"><span slot="">reply</span></div></div></details></div>
++    , "\ntop\nreply\n");
++}
++
+ // End-to-end: a declarative shadow root (parsed via setHTMLUnsafe) is attached
+ // as a real shadow tree, and markdown's composed-tree piercing then renders it.
+ test "browser.markdown: declarative shadow DOM renders through piercing" {
 diff --git a/src/browser/snitchmd/safari.js b/src/browser/snitchmd/safari.js
 new file mode 100644
 index 0000000000000000000000000000000000000000..58bd84efe243005f641fff5b06422716aea3fcaf
