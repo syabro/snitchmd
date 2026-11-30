@@ -174,7 +174,7 @@ network fetching.
   - snitchmd updates the rules itself once a day; `rules-update` is a forced update
   - the local copy lives in `~/.config/snitchmd/rules.json`
 
-  Each rule has a `host` and a `path`. Use the first matching rule in file order. The host matches exactly; the path matches by `/`-separated segments from the start, and `*` stands for one segment. Version 1 supports three optional fields:
+  Each rule has a `host` and a `path`. Use the first matching rule in file order. The host matches exactly, ignoring a leading `www.`; the path matches by `/`-separated segments from the start, and `*` stands for one segment. Version 1 supports three optional fields:
   - `waitFor` takes a CSS `selector` and an optional `minCount` (default 1). Wait for that many matching elements within the existing time limit, then extract whatever has loaded.
   - `content` is the CSS selector for the subtree to extract.
   - `remove` is a list of CSS selectors for elements to drop before Markdown extraction. For example, `a[href^="https://alb.reddit.com/"]` selects Reddit's promoted HTTPS links.

@@ -76,7 +76,7 @@ A successful Markdown fetch is cached on disk by URL and options, so repeat call
 
 ### Site rules
 
-Some sites need a site-specific wait or cleanup. [`rules.json`](rules.json) lists rules matched by host and path; the first matching rule applies. The host matches exactly (`reddit.com` and `www.reddit.com` are separate rules). The path matches by `/`-separated segments from the start, `*` stands for one segment, so `/r/*/` also matches `/r/programming/comments/…`: put the more specific rule first. A rule can set:
+Some sites need a site-specific wait or cleanup. [`rules.json`](rules.json) lists rules matched by host and path; the first matching rule applies. The host matches exactly, except that a leading `www.` is ignored (a `reddit.com` rule also covers `www.reddit.com`). The path matches by `/`-separated segments from the start, `*` stands for one segment, so `/r/*/` also matches `/r/programming/comments/…`: put the more specific rule first. A rule can set:
 
 - `waitFor` — wait until `minCount` elements match `selector` (for example, until a Reddit feed loads its second batch of posts), then extract whatever has loaded.
 - `content` — CSS selector of the subtree to extract.

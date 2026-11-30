@@ -2,17 +2,6 @@
   "version": 1,
   "rules": [
     {
-      "host": "www.reddit.com",
-      "path": "/r/*/comments/",
-      "remove": ["a[href^=\"https://alb.reddit.com/\"]"]
-    },
-    {
-      "host": "www.reddit.com",
-      "path": "/r/*/",
-      "waitFor": { "selector": "faceplate-batch", "minCount": 2 },
-      "remove": ["a[href^=\"https://alb.reddit.com/\"]"]
-    },
-    {
       "host": "reddit.com",
       "path": "/r/*/comments/",
       "remove": ["a[href^=\"https://alb.reddit.com/\"]"]
