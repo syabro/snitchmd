@@ -1,6 +1,6 @@
 ---
 name: snitchmd
-description: Use instead of curl, wget or WebFetch to read a web page's text: prints only the main content as Markdown, without scripts, styles and navigation that waste context in raw HTML. Also gets pages where a plain fetch returns a bot block or an empty JavaScript shell.
+description: "Use instead of curl, wget or WebFetch to read a web page's text: prints only the main content as Markdown, without scripts, styles and navigation that waste context in raw HTML. Also gets pages where a plain fetch returns a bot block or an empty JavaScript shell."
 allowed-tools: Bash(snitchmd:*)
 user-invocable: false
 ---
