@@ -1,13 +1,31 @@
 # Skills
 
+## Installing the skill
+
+`install.sh` installs `SKILL.md` for every agent whose config directory exists:
+
+| Agent | Config directory | Skill goes to |
+|---|---|---|
+| Claude Code | `~/.claude` | `~/.claude/skills/snitchmd/` |
+| Codex | `~/.codex` | `~/.agents/skills/snitchmd/` |
+| Cursor | `~/.cursor` | `~/.cursor/skills/snitchmd/` |
+
+A missing skills directory is created. Config directories are never created. A copy left by an earlier install is refreshed even if its agent is gone. `install.sh --uninstall` removes the skill from all three locations.
+
 # Tasks
 
-- [ ] SKL-017 Detect each agent before installing the skill
+- [x] SKL-017 Detect each agent before installing the skill
   A configured client can receive the snitchmd skill even on its first skill installation.
 
   Use each client’s configuration directory to decide whether to install and its skill discovery path to decide where. Verify both paths separately for Claude Code, Cursor, and Codex.
 
   DoD: if `~/.claude` exists but `~/.claude/skills` does not, install to `~/.claude/skills/snitchmd/SKILL.md`. Verify the equivalent first-install case for Cursor and Codex. Do not create configuration directories for absent clients.
+
+  **Implemented:**
+  - The skill is installed when the agent's config directory exists, even on its first skill installation
+  - Codex gets the skill in `~/.agents/skills`, the location it reads
+  - Copies from earlier installs are refreshed, so no stale skill stays visible
+  - Checked in isolated home folders for each agent alone, no agents, and an old leftover copy
 
 - [ ] SKL-018 Report where the skill was installed or why it was skipped
   The installer output tells the user which clients can use the skill and why others did not receive it.

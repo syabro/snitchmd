@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the latest snitchmd release binary into /usr/local/bin or ~/.local/bin,
-# and copies SKILL.md into existing agent skill directories.
+# and copies SKILL.md into the skill directory of each agent whose config directory exists,
+# refreshing any copy installed earlier.
 # Usage: install.sh [--uninstall]
 set -euo pipefail
 
@@ -9,6 +10,14 @@ SKILL_URL="https://raw.githubusercontent.com/syabro/snitchmd/master/skills/snitc
 LOCAL_BIN="$HOME/.local/bin"
 SYSTEM_TARGET="/usr/local/bin/snitchmd"
 LOCAL_TARGET="$LOCAL_BIN/snitchmd"
+# AGENT_DIRS[i] is an agent's config directory and SKILL_DIRS[i] is where that
+# agent reads skills; keep both lists in the same order. ~/.agents/skills is the
+# shared location that Codex reads (Cursor reads it too).
+AGENT_DIRS=(
+  "$HOME/.claude"
+  "$HOME/.codex"
+  "$HOME/.cursor"
+)
 SKILL_DIRS=(
   "$HOME/.claude/skills"
   "$HOME/.agents/skills"
@@ -30,20 +39,22 @@ uninstall() {
 }
 
 install_skill() {
-  local existing=()
-  for dir in "${SKILL_DIRS[@]}"; do
-    if [[ -d "$dir" ]]; then
-      existing+=("$dir")
+  # Install for each agent that is set up, and refresh any copy installed
+  # earlier, so no stale skill stays discoverable.
+  local targets=()
+  for i in "${!AGENT_DIRS[@]}"; do
+    if [[ -d "${AGENT_DIRS[$i]}" || -d "${SKILL_DIRS[$i]}/snitchmd" ]]; then
+      targets+=("${SKILL_DIRS[$i]}")
     fi
   done
-  if [[ ${#existing[@]} -eq 0 ]]; then
+  if [[ ${#targets[@]} -eq 0 ]]; then
     return 0
   fi
 
   local skill_tmp
   skill_tmp="$(mktemp)"
   if curl -fsSL "$SKILL_URL" -o "$skill_tmp"; then
-    for dir in "${existing[@]}"; do
+    for dir in "${targets[@]}"; do
       mkdir -p "$dir/snitchmd"
       cp "$skill_tmp" "$dir/snitchmd/SKILL.md"
       echo "Installed skill to $dir/snitchmd/SKILL.md"
