@@ -34,11 +34,13 @@ A no-change rebuild does not measure LLVM optimization time after a browser sour
 
   DoD: a tag build restores a cache created on `master` for the same platform, and the `master` run does not publish a release.
 
-- [ ] BLD-016 Cache the V8 download and check Zig cache eviction
+- [x] BLD-016 Cache the V8 download and check Zig cache eviction
   Repeat CI builds reuse the V8 archive, and cleanup logs show whether the Zig cache limit needs to change.
 
   Check the pinned `setup-zig` action’s size limit and cleanup logs before changing the limit; eviction has not been confirmed.
 
   DoD: a second CI run restores the V8 archive from `.lp-cache` without downloading it again. Record the configured Zig cache limit and what the logs show about eviction.
 
-  `setup-zig` uses its default 2048 MiB limit. The [v2.2.0 macOS arm64 build](https://github.com/syabro/snitchmd/actions/runs/45801300272/job/139844895908) checked the Zig cache size and saved it. That run predates BLD-014, when the compiler wrote to a different directory.
+  **Verified:**
+  - The [second run](https://github.com/syabro/snitchmd/actions/runs/46267371821) restored the V8 archives on all four platforms and built without downloading V8 again.
+  - At its default 2048 MiB limit, `setup-zig` cleared the Zig compiler cache on both Linux runners in the [first run](https://github.com/syabro/snitchmd/actions/runs/46263715533). Both macOS caches survived. All four were under the limit in the second run.
