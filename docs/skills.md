@@ -51,11 +51,14 @@ The installer prints one line per agent: where the skill was installed or refres
   - It shows the real use: ask Claude Code to “read example.com”, and it picks the skill on its own
   - Checked at desktop, tablet and phone widths in both themes: no overflow, the block keeps the height of its neighbours
 
-- [ ] SKL-021 Update the stale Docker skill page on `skills.sh`
+- [x] SKL-021 Update the stale Docker skill page on `skills.sh`
   The `skills.sh` catalog entry matches the current single-binary setup in `skills/snitchmd/SKILL.md`.
 
   `https://www.skills.sh/syabro/snitchmd/snitchmd` displays a cached `v1` `SKILL.md` describing the retired Docker + CloakBrowser pipeline. Check how `skills.sh` refreshes indexed repositories (for example via `npx skills add https://github.com/syabro/snitchmd --skill snitchmd` or upstream support) and refresh the listing.
 
   DoD: `https://www.skills.sh/syabro/snitchmd/snitchmd` displays current `skills/snitchmd/SKILL.md` without Docker or CloakBrowser references, or documents the upstream blocker if `skills.sh` does not re-fetch updated skills.
 
-  Found on 2026-11-30: the `skills` CLI rejected our `SKILL.md` ("No valid skills found") because the unquoted description contained `text: prints`, invalid in strict YAML. Fixed in `ccf50cb` and pushed. `npx skills add https://github.com/syabro/snitchmd --skill snitchmd` now installs the current skill, but right after that install the `skills.sh` page still showed the Docker version. `skills.sh` documents no refresh command; check the page again later.
+  **Implemented:**
+  - The `skills` CLI rejected `SKILL.md` because the unquoted description contained `text: prints`, invalid in strict YAML; the description is now quoted
+  - The page refreshes when `npx skills add https://github.com/syabro/snitchmd --skill snitchmd` sends its install telemetry; with `DISABLE_TELEMETRY` or `DO_NOT_TRACK` set, nothing is sent and the page stays stale
+  - `https://www.skills.sh/syabro/snitchmd/snitchmd` now shows the current single-binary `SKILL.md`, with no Docker or CloakBrowser text
