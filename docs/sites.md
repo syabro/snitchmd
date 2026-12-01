@@ -141,15 +141,20 @@ network fetching.
 
 # Tasks
 
-- [ ] SIT-010 Extract X profile posts in the Markdown		#extraction
+- [x] SIT-010 Extract X profile posts in the Markdown		#extraction
   `snitchmd https://x.com/<user>` returns the profile's posts as the main content.
 
   On https://x.com/can1357 the page has the posts (`--dump markdown_full`), but rs-trafilatura
   picks the title block: the result is the title repeated, 216 characters, quality 0.50.
 
-  User decision: fixed by a separate rs-trafilatura patch.
+  User decision: fix with a `rules.json` content selector (`main` for `x.com`), no binary rebuild.
 
   DoD: `snitchmd https://x.com/can1357` returns the pinned and recent posts.
+
+  **Implemented:**
+  - added an `x.com` rule (`path: "/*"`, `content: "main"`) to `rules.json`, covering profiles and status pages while leaving bare root `/` and `twitter.com` unmatched
+  - `snitchmd https://x.com/can1357` now returns the profile bio, pinned post, and recent posts (2,747 chars across 5 `/status/` posts, no missing-selector warning)
+  - `snitchmd https://x.com/can1357/status/2090837707069014224` continues to return the tweet text without regression
 
 - [ ] SIT-011 Extract Facebook page posts in the Markdown		#extraction
   `snitchmd https://www.facebook.com/<page>` returns the page's posts as the main content.

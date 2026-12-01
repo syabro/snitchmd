@@ -11,6 +11,11 @@
       "path": "/r/*/",
       "waitFor": { "selector": "faceplate-batch", "minCount": 2 },
       "remove": ["a[href^=\"https://alb.reddit.com/\"]"]
+    },
+    {
+      "host": "x.com",
+      "path": "/*",
+      "content": "main"
     }
   ]
 }
