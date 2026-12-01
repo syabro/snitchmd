@@ -156,7 +156,7 @@ network fetching.
   - `snitchmd https://x.com/can1357` now returns the profile bio, pinned post, and recent posts (2,747 chars across 5 `/status/` posts, no missing-selector warning)
   - `snitchmd https://x.com/can1357/status/2090837707069014224` continues to return the tweet text without regression
 
-- [ ] SIT-011 Extract Facebook page posts in the Markdown		#extraction
+- [x] SIT-011 Extract Facebook page posts in the Markdown		#extraction
   `snitchmd https://www.facebook.com/<page>` returns the page's posts as the main content.
 
   On https://www.facebook.com/facebook the page has the posts (`--dump markdown_full`), but
@@ -165,6 +165,11 @@ network fetching.
   User decision: fixed by a separate rs-trafilatura patch.
 
   DoD: `snitchmd https://www.facebook.com/facebook` returns the page's posts.
+
+  **Implemented:**
+  - no code change needed — verified working as-is on 2026-12-01
+  - `snitchmd --no-cache https://www.facebook.com/facebook` returns the single unauthenticated post and its 2 comments (3,359 chars, quality 0.20); additional posts sit behind Facebook's login wall (DSG-002)
+  - `snitchmd --no-cache https://www.facebook.com/nasa` returns the page intro, post, and comment (6,283 chars), and standalone post URLs return the full post and comments (e.g. NASA post: 2,859 chars, quality 0.75)
 
 - [x] SIT-020 Add per-site extraction rules for content selectors, waits, and cleanup		#extraction
   Pages needing custom selectors, waits, or cleanup return clean content from a plain `snitchmd <url>` call.

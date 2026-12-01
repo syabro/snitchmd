@@ -205,8 +205,6 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   Fresh sessions without cookies receive more captcha challenges.
 - Only the quality score flags login walls and soft blocks returned with HTTP status 200.
 - Open bugs: Flickr emoji panic (not seen on 2026-11-25); Wikipedia table bloat in rs-trafilatura.
-- rs-trafilatura on Facebook pages: a separate patch is planned. It picks the page header; the posts
-  are in the page (`--dump markdown_full`).
 
 # Tasks
 
