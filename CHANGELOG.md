@@ -5,6 +5,16 @@ All notable changes to snitchmd are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.1] — 2026-12-01
+
+### Fixed
+
+- Elements with a `slot` attribute outside shadow-host light DOM are no longer dropped during HTML
+  and Markdown rendering, so Reddit post comments appear in the extracted Markdown.
+- `install.sh` installs the skill for each agent whose config directory exists and reports where
+  it was installed or why it was skipped.
+- Quoted the `SKILL.md` description so strict YAML parsers accept it.
+
 ## [2.4.0] — 2026-11-30
 
 ### Added
