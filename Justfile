@@ -33,6 +33,10 @@ test filter="":
 test-sites:
     bats tests/sites.bats
 
+# Verify every rule in rules.json against live pages (RUN_PROTECTED=1 adds WAF/DataDome).
+test-rules:
+    bats tests/rules.bats
+
 # Tag VERSION and push it; GitHub Actions builds the binaries and publishes the release.
 release version:
     @test -z "$(git status --porcelain --untracked-files=no)" || (echo "Working tree must be clean before release" >&2; exit 1)

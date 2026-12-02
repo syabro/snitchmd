@@ -1,0 +1,121 @@
+#!/usr/bin/env bats
+# Behavioral tests for every rule in rules.json against live pages.
+# Binary under test: $SNITCHMD (default dist/snitchmd). Needs network.
+# Set RUN_PROTECTED=1 to include WAF/DataDome targets (amazon, goodreads, wsj).
+
+bats_require_minimum_version 1.5.0
+
+root="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+snitchmd="${SNITCHMD:-$root/dist/snitchmd}"
+
+setup_file() {
+  mkdir -p "$BATS_FILE_TMPDIR/cfg/snitchmd"
+  cp "$root/rules.json" "$BATS_FILE_TMPDIR/cfg/snitchmd/rules.json"
+}
+
+fetch_with_rules() {
+  XDG_CONFIG_HOME="$BATS_FILE_TMPDIR/cfg" run --separate-stderr "$snitchmd" --no-cache "$1"
+  echo "$stderr" | tail -n 3
+  [ "$status" -eq 0 ]
+  [[ "$stderr" != *"site rule content"* ]]
+}
+
+@test "reddit feed waits for second batch and drops ad links" {
+  fetch_with_rules "https://www.reddit.com/r/programming/"
+  posts="$({ grep -o '/r/programming/comments/[^ )]*' <<<"$output" || true; } | sort -u | wc -l)"
+  [ "$posts" -ge 10 ]
+  [[ "$output" != *"alb.reddit.com"* ]]
+}
+
+@test "reddit post returns comments and drops ad links" {
+  fetch_with_rules "https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/"
+  [[ "$output" == *"I managed to root my C2 today"* ]]
+  comments="$({ grep -o '/comments/1wv889y/comment/[^ )]*' <<<"$output" || true; } | sort -u | wc -l)"
+  [ "$comments" -ge 15 ]
+  [[ "$output" != *"alb.reddit.com"* ]]
+}
+
+@test "x profile returns bio, pinned post, and recent posts" {
+  fetch_with_rules "https://x.com/can1357"
+  [[ "$output" == *"I break software for a living"* ]]
+  [[ "$output" == *"x86-64 instruction set"* ]]
+  statuses="$({ grep -o '/can1357/status/[0-9]*' <<<"$output" || true; } | sort -u | wc -l)"
+  [ "$statuses" -ge 3 ]
+}
+
+@test "x status returns tweet text" {
+  fetch_with_rules "https://x.com/can1357/status/2090837707069014224"
+  [[ "$output" == *"UA spoofing is back on baby"* ]]
+}
+
+@test "wikipedia en drops navbox bloat on Red_panda" {
+  fetch_with_rules "https://en.wikipedia.org/wiki/Red_panda"
+  [ "${#output}" -lt 400000 ]
+  [[ "$output" == *"Red panda"* ]]
+  [[ "$output" == *"Habitat"* ]]
+  [[ "$output" != *"Taxon identifiers"* ]]
+}
+
+@test "wikipedia en keeps navbox on template pages" {
+  fetch_with_rules "https://en.wikipedia.org/wiki/Template:Carnivora"
+  [[ "$output" == *"Carnivora"* ]]
+  [[ "$output" == *"Ailuridae"* ]]
+}
+
+@test "wikipedia ru extracts article cleanly" {
+  fetch_with_rules "https://ru.wikipedia.org/wiki/%D0%9C%D0%B0%D0%BB%D0%B0%D1%8F_%D0%BF%D0%B0%D0%BD%D0%B4%D0%B0"
+  [ "${#output}" -lt 400000 ]
+  [[ "$output" == *"Малая панда"* ]]
+  [[ "$output" == *"Ареал"* ]]
+  [[ "$output" != *"Ссылки на внешние ресурсы"* ]]
+  [[ "$output" != *"Большая датская"* ]]
+}
+
+@test "linkedin company extracts main content behind login modal" {
+  fetch_with_rules "https://www.linkedin.com/company/microsoft/"
+  [[ "$output" == *"Microsoft"* ]]
+  [[ "$output" == *"Redmond, Washington"* ]]
+}
+
+@test "facebook post drops related reels carousel" {
+  fetch_with_rules "https://www.facebook.com/facebook/posts/1733195668852446"
+  [[ "$output" == *"rainbow forming"* ]]
+  [[ "$output" != *"?s=ifu"* ]]
+}
+
+@test "washington post drops top navigation bar" {
+  fetch_with_rules "https://www.washingtonpost.com/"
+  head_chunk="${output:0:200}"
+  [[ "$head_chunk" != *"https://www.washingtonpost.com/politics/"* ]]
+  [[ "$head_chunk" != *"https://www.wpintelligence.com/"* ]]
+  [ "${#output}" -gt 5000 ]
+}
+
+@test "amazon product page returns title and bullets (WAF)" {
+  [ "${RUN_PROTECTED:-}" = "1" ] || skip "set RUN_PROTECTED=1 to run WAF/DataDome tests"
+  fetch_with_rules "https://www.amazon.com/dp/B0BSHF7WHW"
+  [[ "$output" == *"MacBook Pro"* ]]
+  [[ "$output" == *"About this item"* ]]
+}
+
+@test "amazon slugged product page returns title and bullets (WAF)" {
+  [ "${RUN_PROTECTED:-}" = "1" ] || skip "set RUN_PROTECTED=1 to run WAF/DataDome tests"
+  fetch_with_rules "https://www.amazon.com/Apple-2023-MacBook-Pro-Laptop/dp/B0BSHF7WHW"
+  [[ "$output" == *"MacBook Pro"* ]]
+  [[ "$output" == *"About this item"* ]]
+}
+
+@test "goodreads book page returns title, author, and synopsis (WAF)" {
+  [ "${RUN_PROTECTED:-}" = "1" ] || skip "set RUN_PROTECTED=1 to run WAF/DataDome tests"
+  fetch_with_rules "https://www.goodreads.com/book/show/5470.1984"
+  [[ "$output" == *"# 1984"* ]]
+  [[ "$output" == *"George Orwell"* ]]
+  [[ "$output" == *"1984 has come"* ]]
+}
+
+@test "wsj drops doubleclick tracking links (DataDome)" {
+  [ "${RUN_PROTECTED:-}" = "1" ] || skip "set RUN_PROTECTED=1 to run WAF/DataDome tests"
+  fetch_with_rules "https://www.wsj.com/"
+  [[ "$output" != *"ad.doubleclick.net"* ]]
+  [ "${#output}" -gt 10000 ]
+}

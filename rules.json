@@ -16,6 +16,51 @@
       "host": "x.com",
       "path": "/*",
       "content": "main"
+    },
+    {
+      "host": "en.wikipedia.org",
+      "path": "/wiki/",
+      "remove": ["body.ns-0 .navbox", "body.ns-0 .vertical-navbox", "body.ns-0 .sistersitebox"]
+    },
+    {
+      "host": "ru.wikipedia.org",
+      "path": "/wiki/",
+      "remove": ["body.ns-0 .navbox", "body.ns-0 .vertical-navbox", "body.ns-0 .sistersitebox"]
+    },
+    {
+      "host": "linkedin.com",
+      "path": "/company/",
+      "content": "main"
+    },
+    {
+      "host": "goodreads.com",
+      "path": "/book/show/",
+      "content": ".BookPage__mainContent"
+    },
+    {
+      "host": "amazon.com",
+      "path": "/dp/",
+      "content": "#centerCol"
+    },
+    {
+      "host": "amazon.com",
+      "path": "/*/dp/",
+      "content": "#centerCol"
+    },
+    {
+      "host": "facebook.com",
+      "path": "/*/posts/",
+      "remove": ["[aria-label*=\"Related reels\"]"]
+    },
+    {
+      "host": "wsj.com",
+      "path": "/",
+      "remove": ["a[href^=\"https://ad.doubleclick.net/\"]"]
+    },
+    {
+      "host": "washingtonpost.com",
+      "path": "/",
+      "remove": ["ul[data-link-group=\"top_nav\"]"]
     }
   ]
 }

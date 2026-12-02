@@ -1274,7 +1274,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..4034be2a73302bdfe27cd86400c14574a532bbc5 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..843ba02a4b018afbca634fc6ad0be43367b0b740 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -1556,7 +1556,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..4034be2a73302bdfe27cd86400c14574
  
      // Injected scripts run against the DOM too.
      var scripts: std.ArrayList([]const u8) = .empty;
-@@ -862,6 +1025,93 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -862,6 +1025,169 @@ test "fetch: a markdown dump asks the server for markdown" {
      try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
  }
  
@@ -1619,6 +1619,82 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..4034be2a73302bdfe27cd86400c14574
 +    try testing.expectError(error.SelectorNotFound, dumpRoot(frame, .{ .dump = .{}, .selector = "#missing" }));
 +
 +    try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .rule = .{ .remove = &.{"a"} } }));
++}
++
++test "fetch: shipped remove rules strip clutter without dropping article links" {
++    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", a, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    const rules = try site_rules.parse(a, bytes);
++
++    const applyAndDump = struct {
++        fn run(r: site_rules.Rules, url: [:0]const u8, body_class: []const u8, body_html: []const u8, alloc: std.mem.Allocator) ![]const u8 {
++            const frame = try testing.createFrame();
++            defer testing.test_session.closeAllPages();
++            const doc = frame.window._document;
++            const body = try doc.createElement("body", null, frame);
++            _ = try doc.asNode().appendChild(body.asNode(), frame);
++            if (body_class.len > 0) try body.setAttributeSafe(comptime .wrap("class"), .wrap(body_class), frame);
++            try Frame.parse.htmlAsChildren(frame, body.asNode(), body_html);
++
++            try removeMatching(frame, site_rules.match(r, url).?.remove);
++            var aw: std.Io.Writer.Allocating = .init(alloc);
++            try dump.root(doc, .{}, &aw.writer, frame);
++            return aw.written();
++        }
++    }.run;
++
++    const fb = try applyAndDump(
++        rules,
++        "https://www.facebook.com/facebook/posts/1",
++        "",
++        \\<article><a href="/watch/?v=123&amp;__cft__=x">Author video</a><a href="/pages/category/news/">Author category</a></article>
++        \\<div aria-label="Several videos for the search term Related reels"><a href="/watch/?v=123&amp;__cft__=x">Recommended reel</a></div>
++    ,
++        a,
++    );
++    try testing.expect(std.mem.find(u8, fb, "Author video") != null);
++    try testing.expect(std.mem.find(u8, fb, "Author category") != null);
++    try testing.expect(std.mem.find(u8, fb, "Recommended reel") == null);
++
++    const wapo = try applyAndDump(
++        rules,
++        "https://www.washingtonpost.com/",
++        "",
++        \\<ul data-link-group="top_nav"><li><a href="https://www.wpintelligence.com/">Top nav link</a></li></ul>
++        \\<main><p><a href="https://www.wpintelligence.com/">Editorial link</a></p></main>
++    ,
++        a,
++    );
++    try testing.expect(std.mem.find(u8, wapo, "Editorial link") != null);
++    try testing.expect(std.mem.find(u8, wapo, "Top nav link") == null);
++
++    for ([_][:0]const u8{ "https://en.wikipedia.org/wiki/Red_panda", "https://ru.wikipedia.org/wiki/Test" }) |wiki_url| {
++        const wiki_art = try applyAndDump(
++            rules,
++            wiki_url,
++            "ns-0",
++            \\<p>Article text</p><table class="navbox"><tr><td>Navbox text</td></tr></table>
++        ,
++            a,
++        );
++        try testing.expect(std.mem.find(u8, wiki_art, "Article text") != null);
++        try testing.expect(std.mem.find(u8, wiki_art, "Navbox text") == null);
++    }
++
++    const wiki_tpl = try applyAndDump(
++        rules,
++        "https://en.wikipedia.org/wiki/Template:Carnivora",
++        "ns-10",
++        \\<table class="navbox"><tr><td>Template box</td></tr></table>
++    ,
++        a,
++    );
++    try testing.expect(std.mem.find(u8, wiki_tpl, "Template box") != null);
 +}
 +
 +test "fetch: applySiteRule lets each CLI option override its part of the rule" {
@@ -2997,10 +3073,10 @@ index 0000000000000000000000000000000000000000..2040b4b14d712ae56aa39e1349f67c58
 +}
 diff --git a/src/site_rules.zig b/src/site_rules.zig
 new file mode 100644
-index 0000000000000000000000000000000000000000..0de459bec89faa6db55feb7d8176ebcbd24653d0
+index 0000000000000000000000000000000000000000..5508a1ef1ba9f2882db09a4aafc4d68cb542fa21
 --- /dev/null
 +++ b/src/site_rules.zig
-@@ -0,0 +1,421 @@
+@@ -0,0 +1,455 @@
 +// snitchmd: per-site extraction rules. `rules.json` in the snitchmd repository
 +// lists rules matched by URL host and path; each can wait for content, pick the
 +// subtree to extract and drop elements before Markdown extraction. snitchmd
@@ -3364,18 +3440,52 @@ index 0000000000000000000000000000000000000000..0de459bec89faa6db55feb7d8176ebcb
 +test "site_rules: the shipped rules.json parses and keeps specific rules first" {
 +    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
 +    defer arena.deinit();
++    const a = arena.allocator();
 +    // Lightpanda is checked out two levels below the snitchmd repository root
 +    // (3rdparty/lightpanda, build/lightpanda), and tests run from its root.
-+    const bytes = std.Io.Dir.cwd().readFileAlloc(lp.io, "../../rules.json", arena.allocator(), .limited(max_file_bytes)) catch return error.SkipZigTest;
-+    const rules = try parse(arena.allocator(), bytes);
++    const bytes = std.Io.Dir.cwd().readFileAlloc(lp.io, "../../rules.json", a, .limited(max_file_bytes)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    const rules = try parse(a, bytes);
 +    const comments = "/r/LGOLED/comments/1wv889y/slug/";
 +    for ([_][:0]const u8{ "https://www.reddit.com", "https://reddit.com" }) |origin| {
-+        const post = match(rules, try std.mem.concatWithSentinel(arena.allocator(), u8, &.{ origin, comments }, 0)).?;
++        const post = match(rules, try std.mem.concatWithSentinel(a, u8, &.{ origin, comments }, 0)).?;
 +        try testing.expectEqual(null, post.waitFor);
 +        try testing.expect(post.remove.len > 0);
-+        const feed = match(rules, try std.mem.concatWithSentinel(arena.allocator(), u8, &.{ origin, "/r/programming/" }, 0)).?;
++        const feed = match(rules, try std.mem.concatWithSentinel(a, u8, &.{ origin, "/r/programming/" }, 0)).?;
 +        try testing.expectEqual(2, feed.waitFor.?.minCount);
 +    }
++
++    // x.com: non-root paths use <main>, bare root stays unmatched.
++    try testing.expectEqualStrings("main", match(rules, "https://x.com/can1357").?.content.?);
++    try testing.expectEqualStrings("main", match(rules, "https://x.com/can1357/status/2090837707069014224").?.content.?);
++    try testing.expectEqual(null, match(rules, "https://x.com/"));
++
++    // Wikipedia EN and RU: /wiki/* drops navboxes only in article namespace (body.ns-0).
++    for ([_][:0]const u8{ "https://en.wikipedia.org/wiki/Red_panda", "https://ru.wikipedia.org/wiki/Test" }) |url| {
++        const wiki = match(rules, url).?;
++        try testing.expectEqual(3, wiki.remove.len);
++        try testing.expectEqualStrings("body.ns-0 .navbox", wiki.remove[0]);
++    }
++
++    // LinkedIn: company pages extract <main>; profiles and bare root stay unmatched.
++    try testing.expectEqualStrings("main", match(rules, "https://www.linkedin.com/company/microsoft/").?.content.?);
++    try testing.expectEqual(null, match(rules, "https://www.linkedin.com/in/someone"));
++    try testing.expectEqual(null, match(rules, "https://www.linkedin.com/"));
++
++    // Threads has no rule until prefix matching on profile handles exists.
++    try testing.expectEqual(null, match(rules, "https://www.threads.com/@zuck"));
++
++    // Goodreads, Amazon, Facebook, WSJ, Washington Post.
++    try testing.expectEqualStrings(".BookPage__mainContent", match(rules, "https://www.goodreads.com/book/show/5470.1984").?.content.?);
++    try testing.expectEqualStrings("#centerCol", match(rules, "https://www.amazon.com/dp/B0BSHF7WHW").?.content.?);
++    try testing.expectEqualStrings("#centerCol", match(rules, "https://www.amazon.com/Apple-MacBook-Pro/dp/B0BSHF7WHW").?.content.?);
++    const fb = match(rules, "https://www.facebook.com/facebook/posts/1733195668852446").?;
++    try testing.expectEqual(1, fb.remove.len);
++    try testing.expectEqualStrings("[aria-label*=\"Related reels\"]", fb.remove[0]);
++    try testing.expectEqual(1, match(rules, "https://www.wsj.com/").?.remove.len);
++    try testing.expectEqual(1, match(rules, "https://www.washingtonpost.com/").?.remove.len);
 +}
 +
 +test "site_rules: own rules win over downloaded ones and change the digest" {
