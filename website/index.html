@@ -60,7 +60,10 @@
     }
     .band-hero {
       padding-top: 48px;
-      padding-bottom: 80px;
+      padding-bottom: 64px;
+    }
+    .band-pillars {
+      padding-block: 64px;
     }
     .band-closing {
       padding-top: 80px;
@@ -139,10 +142,43 @@
       line-height: 1.5;
     }
 
-    /* Shared section spacing & headings */
-    .section {
-      margin-top: 80px;
+    /* Hero pillars */
+    .pillars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 48px;
+      row-gap: 28px;
     }
+    .pillar {
+      min-width: 0;
+    }
+    .pillar-title {
+      margin: 0 0 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+    .pillar-desc {
+      margin: 0;
+      font-size: var(--size-body);
+      line-height: 1.55;
+      color: var(--muted);
+      text-wrap: pretty;
+    }
+    .pillar-desc a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-decoration-thickness: 1px;
+      transition: opacity 120ms ease;
+    }
+    .pillar-desc a:hover {
+      opacity: 0.7;
+    }
+
+    /* Shared section spacing & headings */
     .section-title {
       margin: 0 0 24px;
       font-weight: 800;
@@ -267,6 +303,7 @@
     .install-trigger:focus:not(:focus-visible),
     .github-link:focus:not(:focus-visible),
     .copy-btn:focus:not(:focus-visible),
+    .pillar-desc a:focus:not(:focus-visible),
     .proof-site:focus:not(:focus-visible),
     .footer a:focus:not(:focus-visible) {
       outline: none;
@@ -276,6 +313,7 @@
     .install-trigger:focus-visible,
     .github-link:focus-visible,
     .copy-btn:focus-visible,
+    .pillar-desc a:focus-visible,
     .proof-site:focus-visible,
     .footer a:focus-visible {
       outline: 1px solid var(--ink);
@@ -736,16 +774,29 @@
       color: var(--ink);
     }
 
+    @media (max-width: 900px) {
+      .pillars {
+        column-gap: 32px;
+      }
+    }
+
     @media (max-width: 720px) {
       .container {
         padding-inline: 20px;
       }
+      .pillars {
+        grid-template-columns: 1fr;
+        row-gap: 24px;
+      }
       .band {
         padding-block: 56px;
       }
+      .band-pillars {
+        padding-block: 48px;
+      }
       .band-hero {
         padding-top: 32px;
-        padding-bottom: 56px;
+        padding-bottom: 44px;
       }
       .band-closing {
         padding-top: 56px;
@@ -753,9 +804,6 @@
       }
       .topbar {
         margin-bottom: 36px;
-      }
-      .section {
-        margin-top: 56px;
       }
       .grid-2 {
         grid-template-columns: 1fr;
@@ -893,8 +941,30 @@
         </div>
       </div>
     </dialog>
+    </div>
+  </div>
 
-    <section class="section" aria-label="Anti-bot bypass, JS rendering, and token savings">
+  <section class="band band-alt band-pillars" aria-label="Key capabilities">
+    <div class="container">
+      <div class="pillars">
+        <div class="pillar">
+          <h2 class="pillar-title">Reads blocked sites</h2>
+          <p class="pillar-desc">Passes Cloudflare, DataDome, AWS WAF, PerimeterX, and JS challenges with a Safari TLS and HTTP/2 fingerprint.</p>
+        </div>
+        <div class="pillar">
+          <h2 class="pillar-title">Main content only</h2>
+          <p class="pillar-desc">Runs the page’s JavaScript, then cuts navigation, ads, and footers. Output is 94–99% smaller than raw HTML.</p>
+        </div>
+        <div class="pillar">
+          <h2 class="pillar-title">Tuned per site</h2>
+          <p class="pillar-desc">Fixes lazy feeds, ads, and tricky layouts on Reddit, X, and Wikipedia via daily-updated <a href="https://github.com/syabro/snitchmd/blob/master/rules.json" target="_blank" rel="noopener noreferrer">rules.json</a> or custom rules.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-label="Anti-bot bypass, JS rendering, and token savings">
+    <div class="container">
       <div class="proof-grid">
         <h2 class="proof-title">Token savings</h2>
         <div class="proof-card">
@@ -951,9 +1021,8 @@
           <span class="proof-counts">312,771 → <strong>3,926</strong><span class="proof-unit"> tokens</span></span>
         </div>
       </div>
-    </section>
     </div>
-  </div>
+  </section>
 
   <section class="band band-alt" aria-label="Features">
     <div class="container">
