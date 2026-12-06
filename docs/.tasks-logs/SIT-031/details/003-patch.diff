@@ -1,0 +1,247 @@
+diff --git a/patches/lightpanda.patch b/patches/lightpanda.patch
+index 6540573..1ba3c17 100644
+--- a/patches/lightpanda.patch
++++ b/patches/lightpanda.patch
+@@ -863,6 +863,100 @@ index 0000000000000000000000000000000000000000..7beecee3eca4f21ee879ea5cf16635f6
+ +  <footer>FooterCopyright 2026</footer>
+ +</body>
+ +</html>
++diff --git a/src/browser/tests/snitchmd/capterra_reviews.html b/src/browser/tests/snitchmd/capterra_reviews.html
++new file mode 100644
++index 0000000000000000000000000000000000000000..36ec9c7f7a21c5458543e8f151ebf5cc3a31f813
++--- /dev/null
+++++ b/src/browser/tests/snitchmd/capterra_reviews.html
++@@ -0,0 +1,88 @@
+++<!DOCTYPE html>
+++<html>
+++<head>
+++<title>Acme Sync Reviews 2026. Verified Reviews, Pros &amp; Cons | Capterra</title>
+++</head>
+++<body>
+++<div class="osano-cm-window"><div class="osano-cm-dialog" role="dialog" aria-label="Cookie Consent Banner"><span class="osano-cm-content__message">This website utilizes technologies such as cookies to enable essential site functionality.</span><button class="osano-cm-manage">Manage Preferences</button></div></div>
+++<buyer-intent-session>
+++<section><header class="relative z-30 w-full bg-nimbus-background"><nav class="flex flex-1 items-center h-16" aria-label="Main navigation"><ul class="flex h-full items-center"><li class="h-full"><a href="/categories/">Categories</a></li><li class="h-full"><a href="/compare/">Compare</a></li><li class="h-full"><a href="/resources/">Blog &amp; Research</a></li></ul><a class="ml-auto inline-flex items-center gap-2" href="/vendors/">For vendors</a></nav></header></section>
+++<div class="antialiased"><buyer-intent-view>
+++<div class="sb screen-container flex"><nav class="e1xzmg0z be9etqu b1myuz3i"><a href="/data-integration-software/" data-testid="categoryslug">Data Integration Software</a><a href="/p/100001/Acme-Sync/" data-testid="productslug">Acme Sync</a><span data-testid="productslug">Acme Sync All Reviews</span></nav></div>
+++<div class="sticky top-0">
+++  <div class="z-70 top-0 mb-8 bg-white"><div class="e1xzmg0z swg2rt9 justify-between">
+++    <div class="space-y-4"><div class="flex w-fit items-center py-4">
+++      <div class="flex items-center gap-x-4"><figure class="e1xzmg0z tf6i4tz aspect-square overflow-hidden p-0"><img alt="Acme Sync" src="/logo.png"></figure><div class="flex flex-col flex-nowrap gap-y-1"><span class="e1xzmg0z hbasb1j font-semibold">Acme Sync</span><div class="flex items-center gap-1"><div class="e1xzmg0z s1ncqr9d typo-20 font-normal"><span class="snsqh3h"><i role="img" aria-label="star-full" class="icon-star-full"></i></span><span class="e1xzmg0z sr2r3oj">4.9 (121)</span></div></div></div></div>
+++      <button class="e1xzmg0z byb7w84 sli6p0m isqbcxv ml-4 bg-white" aria-label="Save to research board" data-testid="save-button"><i role="img" aria-label="heart-empty" class="icon-heart-empty"></i></button>
+++      <div class="z-70 fixed right-0 bottom-0 left-0 p-6 flex"><a class="e1xzmg0z byb7w84 p1hd3tcp typo-20 grow" data-testid="view-alternatives-button" href="/p/100001/Acme-Sync/alternatives/">View alternatives</a></div>
+++    </div></div>
+++    <div class="my-4">
+++      <div class="flex flex-col gap-y-4"><div class="flex"><img class="e1xzmg0z ajdk2qt h-12 w-12 shrink-0" alt="Reviewer Picture" src="/r1.png"></div><div class="e1xzmg0z be9etqu"><p class="text-neutral-80 flex gap-1 self-start text-xs">Provider data verified by our Software Research team, and reviews moderated by our Reviews Verification team. <a class="e1xzmg0z s7cahzt ljas29s text-primary-80" href="https://www.capterra.com/our-story/">Learn more</a></p></div></div>
+++      <div class="mt-4 flex flex-col gap-4"><hr class="e1xzmg0z r1kmqxse"><p class="e1xzmg0z be9etqu">Last updated <time datetime="2026-12-03T10:00:00Z">December 3rd, 2026</time></p></div>
+++    </div>
+++  </div></div>
+++  <div class="sb screen-container flex">
+++    <div class="flex w-full flex-col gap-y-12">
+++      <div class="flex flex-col gap-y-6">
+++        <h1 class="e1xzmg0z d72np9t">Reviews of Acme Sync</h1>
+++        <div class="flex w-full flex-col justify-between gap-y-6"><div class="flex w-full items-center justify-between"><span>Ease of use</span><div class="e1xzmg0z s1ncqr9d">4.8</div></div><div class="flex w-full items-center justify-between"><span>Customer Service</span><div class="e1xzmg0z s1ncqr9d">4.9</div></div></div>
+++      </div>
+++      <div class="flex flex-col gap-y-6">
+++        <div class="flex justify-between"><h2 class="e1xzmg0z hpgn492">Pros and Cons in Reviews</h2><button class="e1xzmg0z byb7w84 sli6p0m">Write a review</button></div>
+++        <div class="flex flex-col gap-y-6">
+++          <div class="grid grid-cols-1 grid-rows-2 gap-6">
+++            <div class="flex flex-col"><div class="flex flex-col items-start gap-3"><div class="flex w-full justify-start gap-x-3"><div class="flex items-center justify-center"><div class="relative"><div class="bg-primary-20 flex h-10 w-10 items-center"><span class="typo-10 text-neutral-100">RD</span></div><div class="bg-primary-0 absolute bottom-0 right-0 flex"><i role="img" aria-label="plus" class="icon-plus"></i></div></div></div><div><div class="flex items-center gap-x-2"><span class="typo-10 text-neutral-99 break-all font-semibold">Rita D</span></div><span class="typo-0 text-neutral-90 block">Chief Vision Officer</span><span class="typo-0 text-neutral-90 block">Non-Profit Organization Management, 2 - 10 employees</span><span class="typo-0 text-neutral-90 block">Used the software for: Less than 6 months.</span></div></div><div class="flex flex-col gap-y-1"><p class="typo-10 col-span-2">“Within a few hours I was reporting on our CRM data.“</p><span class="typo-0 text-neutral-90 block">July 31, 2026</span></div></div></div>
+++            <div class="flex flex-col"><div class="flex flex-col items-start gap-3"><div class="flex w-full justify-start gap-x-3"><div class="flex items-center justify-center"><div class="relative"><div class="bg-primary-20 flex h-10 w-10 items-center"><span class="typo-10 text-neutral-100">JC</span></div><div class="bg-primary-0 absolute bottom-0 right-0 flex"><i role="img" aria-label="minus" class="icon-minus"></i></div></div></div><div><div class="flex items-center gap-x-2"><span class="typo-10 text-neutral-99 break-all font-semibold">Joan C</span></div><span class="typo-0 text-neutral-90 block">IT Operations Lead</span><span class="typo-0 text-neutral-90 block">Non-Profit Organization Management, 11 - 50 employees</span><span class="typo-0 text-neutral-90 block">Used the software for: I used a free trial.</span></div></div><div class="flex flex-col gap-y-1"><p class="typo-10 col-span-2">“Append mode cannot detect rows that were already imported.“</p><span class="typo-0 text-neutral-90 block">February 2, 2026</span></div></div></div>
+++          </div>
+++          <div class="transition-max-height overflow-hidden duration-300 ease-in-out"><div class="grid-rows-auto grid grid-cols-1 gap-6"><div class="flex flex-col"><p class="typo-10 col-span-2">“It supports a wide range of sources and destinations.“</p></div></div></div>
+++          <div class="flex items-center justify-center"><button class="e1xzmg0z byb7w84 t1s7oel5 text-neutral-99">Show more</button></div>
+++        </div>
+++      </div>
+++      <div class="mb-6 flex flex-col gap-y-6">
+++        <h2 class="e1xzmg0z hpgn492">Showing most helpful reviews</h2>
+++        <span class="typo-30 font-semibold">Showing 1-25 of 121 available reviews</span>
+++        <div class="flex w-full items-center gap-x-2"><span class="typo-20 font-bold">Sort by:</span><div class="e1xzmg0z c1shnh79 w-fit"><div class="e1xzmg0z d1bcfjxe s46jclt select-display"><div tabindex="-1" role="combobox"><div tabindex="0" data-testid="filters-sort-by"><span class="d5svwgx">Most Helpful</span></div></div><div role="dialog"><div data-testid="filter-sort-MOST_HELPFUL">Most Helpful</div><div data-testid="filter-sort-MOST_RECENT">Most Recent</div></div></div></div></div>
+++        <div class="flex flex-wrap gap-y-2 gap-x-2"><div class="e1xzmg0z c1shnh79 w-[210px]"><div class="e1xzmg0z d1bcfjxe s46jclt select-display"><div tabindex="-1" role="combobox"><div tabindex="0" data-testid="filter-overallRating"><span>Rating</span></div></div><div role="dialog"><div data-testid="filter-overallRating-5">5.0</div></div></div></div><div class="e1xzmg0z c1shnh79 w-[210px]"><div class="e1xzmg0z d1bcfjxe s46jclt select-display"><div tabindex="-1" role="combobox"><div tabindex="0" data-testid="filter-companySize"><span>Company Size</span></div></div></div></div><div class="e1xzmg0z c1shnh79 w-[210px]"><div class="e1xzmg0z d1bcfjxe s46jclt select-display"><div tabindex="-1" role="combobox"><div tabindex="0" data-testid="filter-timeUsedProduct"><span>Length of Use</span></div></div></div></div></div>
+++        <div class="flex flex-wrap gap-x-4 gap-y-6"></div>
+++      </div>
+++      <div class="flex scroll-mt-[200px] flex-col gap-y-6">
+++        <div class="scroll-mt-[200px]" id="review-2907bd54-7ae7-49de-8c44-661d6e371b06"><div class="e1xzmg0z c1ofrhif typo-10 mb-6 space-y-4 p-6"><div class="flex flex-col gap-8">
+++          <div class="flex justify-between"><div class="flex w-full flex-row flex-wrap justify-between gap-x-6 gap-y-2"><div class="e1xzmg0z ajdk2qt bg-primary-20 lg h-12 w-12 shrink-0 overflow-hidden rounded-full t19upfv6"><img alt="Sofia A. avatar" data-testid="reviewer-profile-pic" src="/avatar1.png"></div><div class="typo-10 text-neutral-90 w-full"><span class="typo-20 text-neutral-99 font-semibold">Sofia A.</span><br>Ad Operations &amp; Systems Lead<br>Used the software for: <!-- -->Less than 1 year</div></div>
+++            <div><div class="e1xzmg0z d1bcfjxe"><button type="button" class="e1xzmg0z byb7w84 sli6p0m"><i role="img" aria-label="share" class="icon-share"></i></button><div role="dialog" class="e1xzmg0z c1ghu4k7 r5zxxqz shadow-2"><button class="e1xzmg0z byb7w84"><i role="img" aria-label="linkedin" class="icon-linkedin"></i></button><span class="e1xzmg0z d1bcfjxe t150ptnh"><button class="e1xzmg0z byb7w84"><i role="img" aria-label="link" class="icon-link"></i></button><div role="dialog" class="e1xzmg0z c1ghu4k7">Link Copied!</div></span></div></div></div></div>
+++          <div class="space-y-4"><div class="flex flex-col gap-y-2"><div class="space-y-1"><h3 class="typo-20 font-semibold">"Fits Our Agency's Automated Reporting Needs"</h3><div class="typo-0 text-neutral-90">December 5, 2026</div></div><div class="typo-20 text-neutral-99 flex cursor-pointer flex-wrap"><div class="e1xzmg0z s1ncqr9d" data-testid="rating"><span class="snsqh3h"><i role="img" aria-label="star-full" class="icon-star-full"></i><i role="img" aria-label="star-half" class="icon-star-half"></i></span><span class="e1xzmg0z sr2r3oj">4.5</span></div></div></div>
+++            <div class="!mt-4 space-y-6"><div class="space-y-2"><span class="font-semibold flex items-center gap-x-2"><span>What do you like best about Acme Sync?</span></span><p>It connects to our internal tools and writes to Google Sheets.</p></div><div class="space-y-2"><span class="font-semibold flex items-center gap-x-2"><span>What do you dislike about Acme Sync?</span></span><p>Column names do not always match between two reports.</p></div></div>
+++            <button class="e1xzmg0z byb7w84 t1s7oel5 p-0 text-[16px]" data-testid="continue-reading-button">Continue reading</button>
+++            <div class="space-y-6" style="max-height: 0px; overflow: hidden; opacity: 0;"><div class="space-y-2"><span class="font-semibold flex items-center">What problem is Acme Sync solving and how is that benefiting you?</span><p>Raw data reaches our report sheet every hour.</p></div>
+++              <div class="space-y-4"><span class="font-semibold flex items-center flex-wrap gap-x-6"><span class="whitespace-nowrap">Switched from</span><div class="inline-flex flex-wrap gap-x-4 gap-y-2"><a class="e1xzmg0z ljas29s flex items-center gap-x-2" href="/p/145227/TapClicks/"><figure class="e1xzmg0z tf6i4tz aspect-square h-6 w-6"><img alt="TapClicks" src="/t.png"></figure><span class="typo-10 whitespace-nowrap font-normal">TapClicks</span></a></div></span><p>The platform felt like overkill for a small agency.</p></div>
+++              <div class="space-y-6"><div class="flex items-center gap-1" role="group" aria-labelledby="review-source-label"><span id="review-source-label">Review Source</span><span class="e1xzmg0z d1bcfjxe t150ptnh"><i role="img" aria-label="circle-question" class="icon-circle-question"></i><div role="dialog" class="e1xzmg0z c1ghu4k7">Originally submitted on G2. The reviewer was invited by the vendor.</div></span></div></div>
+++              <button class="e1xzmg0z byb7w84 t1s7oel5 p-0 text-[16px]" data-testid="view-less-button">View less</button></div></div>
+++        </div></div></div>
+++        <div class="scroll-mt-[200px]" id="review-a0aa548f-61eb-40f0-a9c3-0c55b15e5b95"><div class="e1xzmg0z c1ofrhif typo-10 mb-6 space-y-4 p-6"><div class="flex flex-col gap-8">
+++          <div class="flex justify-between"><div class="flex w-full flex-row flex-wrap justify-between gap-x-6 gap-y-2"><div class="e1xzmg0z ajdk2qt bg-primary-20 lg h-12 w-12 shrink-0 overflow-hidden rounded-full t19upfv6">EW</div><div class="typo-10 text-neutral-90 w-full"><span class="typo-20 text-neutral-99 font-semibold">Eva W.</span><br>Music Ministry<br>Used the software for: Less than 1 year</div></div></div>
+++          <div class="space-y-4"><div class="flex flex-col gap-y-2"><div class="space-y-1"><h3 class="typo-20 font-semibold">"A loyal long time user"</h3><div class="typo-0 text-neutral-90">December 5, 2022</div></div><div><div class="e1xzmg0z d1bcfjxe text-neutral-99"><div class="flex w-fit items-center gap-x-2"><div class="typo-20 text-neutral-99 flex cursor-pointer flex-wrap"><div class="e1xzmg0z s1ncqr9d" data-testid="rating"><span class="snsqh3h"></span><span class="e1xzmg0z sr2r3oj">3.0</span></div></div><i role="img" aria-label="chevron-down" class="icon-chevron-down"></i></div><div role="dialog" class="e1xzmg0z c1ghu4k7 r5zxxqz shadow-2"><div class="typo-20 text-neutral-99 flex cursor-pointer flex-wrap"><span class="text-neutral-95 whitespace-nowrap">Overall Rating</span><div class="e1xzmg0z s1ncqr9d" data-testid="Overall Rating-rating"><span class="e1xzmg0z sr2r3oj">3.0</span></div></div></div></div></div></div>
+++            <div class="!mt-4 space-y-6"><div class="space-y-2"><span class="font-semibold flex items-center gap-x-2"><span>What do you like best about Acme Sync?</span></span><p>Easily get data from Airtable to Google Sheets.</p></div></div>
+++            <button class="e1xzmg0z byb7w84 t1s7oel5 p-0 text-[16px]" data-testid="continue-reading-button">Continue reading</button>
+++            <div class="space-y-6" style="max-height: 0px; overflow: hidden; opacity: 0;">
+++              <div class="space-y-4"><span class="font-semibold flex items-center flex-wrap gap-x-6"><span class="whitespace-nowrap">Alternatives considered</span><div class="inline-flex flex-wrap gap-x-4 gap-y-2"><a class="e1xzmg0z ljas29s flex items-center gap-x-2" href="/p/10035719/Stacksync/"><span class="typo-10 whitespace-nowrap font-normal">Stacksync</span></a><a class="e1xzmg0z ljas29s flex items-center gap-x-2" href="/p/170147/Fivetran/"><span class="typo-10 whitespace-nowrap font-normal">Fivetran</span></a></div></span></div>
+++              <div class="space-y-6"><div class="flex items-center gap-1" role="group" aria-labelledby="review-source-label"><span id="review-source-label">Review Source</span><span class="e1xzmg0z d1bcfjxe t150ptnh"><i role="img" aria-label="circle-question" class="icon-circle-question"></i><div role="dialog" class="e1xzmg0z c1ghu4k7">Originally submitted on Capterra.</div></span></div>
+++                <div class="space-y-1"><span class="font-semibold">Response from Acme Products</span><div class="typo-0 text-neutral-90">January 20, 2023</div></div><div class="border-l-[3px] border-solid border-neutral-100 pl-4">Hi Eva, thanks a lot for your review!</div></div>
+++              <button class="e1xzmg0z byb7w84 t1s7oel5 p-0 text-[16px]" data-testid="view-less-button">View less</button></div></div>
+++        </div></div></div>
+++        <div class="scroll-mt-[200px]" id="review-857f451f-b880-44ef-836d-afc1a6f28cb5"><div class="e1xzmg0z c1ofrhif relative mb-6 overflow-hidden rounded-2xl p-6"><div>
+++          <div class="flex flex-wrap justify-between gap-4"><div class="flex min-w-0 gap-4"><div class="e1xzmg0z ajdk2qt h-12 w-12 shrink-0 overflow-hidden rounded-full t19upfv6"><img class="h-full w-full object-cover" alt="" data-testid="gated-reviewer-avatar" src="/blur.png"></div><div class="text-neutral-90 text-sm leading-5"><p class="text-neutral-99 mb-1 text-base font-semibold leading-6">Data Engineer</p><p>Used the software for: 1-3 years</p></div></div><div class="shrink-0 text-right"><div class="e1xzmg0z s1ncqr9d"><span class="snsqh3h"></span><span class="e1xzmg0z sr2r3oj">4.0</span></div><p class="text-neutral-90 mt-1 text-xs leading-5">November 24, 2026</p></div></div>
+++          <p class="from-primary-20 to-primary-10 border-primary-80 text-primary-80 mt-6"><img class="h-4 w-4" alt="" src="/ai.png">AI summary based on a full review</p>
+++          <p class="text-neutral-99 mt-3 text-base leading-6">Flexible pricing and good performance are among the review's strengths.</p>
+++          <div class="relative mt-4 pb-10 pt-4"><div class="border-neutral-30 relative z-10 flex flex-wrap"><p class="text-neutral-99 flex items-center gap-3 text-sm"><img class="h-4 w-4 shrink-0" alt="" src="/lock.png">Log in to unlock the full review, detailed ratings, and pros &amp; cons</p><button class="e1xzmg0z byb7w84 p1hd3tcp h-9 rounded-full px-4">Unlock full review</button></div><div class="absolute inset-0 flex select-none flex-col" aria-hidden="true"><div class="bg-neutral-30 h-3 w-11/12 rounded"></div></div></div>
+++        </div></div></div>
+++        <div class="flex w-full flex-col" data-testid="pagination-section"><div class="flex flex-row items-center justify-center"><nav class="e1xzmg0z pk4dy8l"><a href="?page=1">1</a><a href="?page=2">2</a></nav></div></div>
+++      </div>
+++    </div>
+++    <div><div class="sticky top-32 flex flex-col gap-y-6"><div><div class="flex items-center justify-between"><div class="text-[18px] font-semibold text-neutral-99">Similar Products</div><div class="flex items-center gap-3xs">Featured<span role="dialog">Capterra selects software alternatives based on relevant features.</span></div></div><div class="flex flex-col gap-4 mt-4"></div></div></div></div>
+++  </div>
+++</div>
+++</buyer-intent-view>
+++<div id="__capterra__" class="v2 pt-24"><footer class="text-neutral-95 flex flex-col px-3"><p class="mt-6 flex flex-col gap-3"><span>Find the right software, fast.</span><a href="/about/">Learn more about Capterra</a></p><ul class="flex w-full list-none flex-col"><li><a href="/categories/">Software Categories</a></li><li><a href="/about-us/">About Us</a></li></ul></footer></div>
+++</div>
+++</buyer-intent-session>
+++</body>
+++</html>
+ diff --git a/src/browser/tests/snitchmd/datarade_product.html b/src/browser/tests/snitchmd/datarade_product.html
+ new file mode 100644
+ index 0000000000000000000000000000000000000000..096f6d493a14e417cff67cc9c7da0f845daa78bb
+@@ -1787,7 +1881,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
+      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
+      \\  --v8-flags-unsafe <FLAGS>
+ diff --git a/src/lightpanda.zig b/src/lightpanda.zig
+-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..51d4e6381c81e7d1eb9c9c3d26afe36e786596a3 100644
++index 5dfe5aa7084c74884fda8263fb6d724e188fad82..fd9cb9685fc65c6b95b327dd87e877b197edf299 100644
+ --- a/src/lightpanda.zig
+ +++ b/src/lightpanda.zig
+ @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
+@@ -2095,7 +2189,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..51d4e6381c81e7d1eb9c9c3d26afe36e
+  
+      // Injected scripts run against the DOM too.
+      var scripts: std.ArrayList([]const u8) = .empty;
+-@@ -862,6 +1044,495 @@ test "fetch: a markdown dump asks the server for markdown" {
++@@ -862,6 +1044,605 @@ test "fetch: a markdown dump asks the server for markdown" {
+      try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
+  }
+  
+@@ -2472,6 +2566,103 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..51d4e6381c81e7d1eb9c9c3d26afe36e
+ +    try testing.expect(std.mem.startsWith(u8, md, "# Company Data - 1M+ Verified Company Profiles\n\n[Acme Data](/data-providers/acme-data/profile)\n\n"));
+ +}
+ +
+++test "fetch: the shipped capterra rule keeps only the reviews" {
+++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
+++        error.FileNotFound => return error.SkipZigTest,
+++        else => return err,
+++    };
+++    var opts: FetchOpts = .{ .dump = .{} };
+++    applySiteRule(&opts, site_rules.match(try site_rules.parse(testing.arena_allocator, bytes), "https://www.capterra.com/p/100001/Acme-Sync/reviews/").?);
+++
+++    var page = try testing.pageTest("snitchmd/capterra_reviews.html", .{});
+++    defer page.close();
+++    const frame = page.frame().?;
+++    try removeMatching(frame, opts.rule.remove);
+++
+++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
+++    try dumpContent(testing.test_app, .markdown, opts, frame, false, &aw.writer);
+++    try testing.expectString(
+++        \\# Reviews of Acme Sync
+++        \\
+++        \\Ease of use
+++        \\
+++        \\4.8
+++        \\
+++        \\Customer Service
+++        \\
+++        \\4.9
+++        \\
+++        \\## Showing most helpful reviews
+++        \\
+++        \\Showing 1-25 of 121 available reviews
+++        \\
+++        \\Sofia A.\
+++        \\Ad Operations & Systems Lead\
+++        \\Used the software for: Less than 1 year
+++        \\
+++        \\### "Fits Our Agency's Automated Reporting Needs"
+++        \\
+++        \\December 5, 2026
+++        \\
+++        \\4.5
+++        \\
+++        \\What do you like best about Acme Sync?
+++        \\
+++        \\It connects to our internal tools and writes to Google Sheets.
+++        \\
+++        \\What do you dislike about Acme Sync?
+++        \\
+++        \\Column names do not always match between two reports.
+++        \\
+++        \\What problem is Acme Sync solving and how is that benefiting you?
+++        \\
+++        \\Raw data reaches our report sheet every hour.
+++        \\
+++        \\Switched from
+++        \\
+++        \\[TapClicks](/p/145227/TapClicks/)
+++        \\
+++        \\The platform felt like overkill for a small agency.
+++        \\
+++        \\Eva W.\
+++        \\Music Ministry\
+++        \\Used the software for: Less than 1 year
+++        \\
+++        \\### "A loyal long time user"
+++        \\
+++        \\December 5, 2022
+++        \\
+++        \\3.0
+++        \\
+++        \\What do you like best about Acme Sync?
+++        \\
+++        \\Easily get data from Airtable to Google Sheets.
+++        \\
+++        \\Alternatives considered
+++        \\
+++        \\[Stacksync](/p/10035719/Stacksync/)[Fivetran](/p/170147/Fivetran/)
+++        \\
+++        \\Response from Acme Products
+++        \\
+++        \\January 20, 2023
+++        \\
+++        \\Hi Eva, thanks a lot for your review!
+++        \\
+++        \\Data Engineer
+++        \\
+++        \\Used the software for: 1-3 years
+++        \\
+++        \\4.0
+++        \\
+++        \\November 24, 2026
+++        \\
+++        \\AI summary based on a full review
+++        \\
+++        \\Flexible pricing and good performance are among the review's strengths.
+++        \\
+++    , aw.written());
+++}
+++
+ +test "fetch: shipped remove rules strip clutter without dropping article links" {
+ +    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+ +    defer arena.deinit();
+@@ -2546,6 +2737,19 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..51d4e6381c81e7d1eb9c9c3d26afe36e
+ +        a,
+ +    );
+ +    try testing.expect(std.mem.find(u8, wiki_tpl, "Template box") != null);
+++
+++    // A wrapper that holds the excerpts and the review cards must stay.
+++    const capterra = try applyAndDump(
+++        rules,
+++        "https://www.capterra.com/p/100001/Acme-Sync/reviews/",
+++        "",
+++        \\<div class="flex flex-col gap-y-6"><div class="flex flex-col gap-y-6"><h2>Pros and Cons in Reviews</h2><div class="grid grid-cols-1 grid-rows-2 gap-6"><p>Excerpt text</p></div></div>
+++        \\<div id="review-1"><h3>Review title</h3><p>Review text</p></div></div>
+++    ,
+++        a,
+++    );
+++    try testing.expect(std.mem.find(u8, capterra, "Review text") != null);
+++    try testing.expect(std.mem.find(u8, capterra, "Excerpt text") == null);
+ +}
+ +
+ +test "fetch: applySiteRule lets each CLI option override its part of the rule" {

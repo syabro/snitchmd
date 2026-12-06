@@ -1,0 +1,2 @@
+Review scope is the uncommitted SIT-031 change on e6d86d0. Files are rules.json, tests/rules.bats, and patches/lightpanda.patch, including its Capterra fixture and engine tests. Review is read-only.
+VERDICT: nothing to delete

@@ -70,6 +70,19 @@ fetch_with_rules() {
   done
 }
 
+@test "capterra review page returns only the reviews as clean Markdown" {
+  fetch_with_rules "https://www.capterra.com/p/202311/Coupler-io/reviews/"
+  [[ "$output" == $'# Reviews of Coupler.io\n\n'* ]]
+  for part in $'\n\n## Showing most helpful reviews\n\n' $'\n\nShowing 1-25 of ' $'\n\n### "'; do
+    [[ "$output" == *"$part"* ]]
+  done
+  # Whole lines only: review text may mention the same words.
+  chrome="$(grep -cxF -e "Last updated" -e "## Pros and Cons in Reviews" -e "Sort by:" -e "Review Source" \
+    -e "Log in to unlock the full review, detailed ratings, and pros & cons" -e "Unlock full review" -e "Similar Products" <<<"$output" || true)"
+  [ "$chrome" -eq 0 ]
+  [[ "$output" != *"[View alternatives]("* && "$output" != *$'\nProvider data verified'* ]]
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]

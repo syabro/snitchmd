@@ -279,13 +279,19 @@ network fetching.
   - the check URLs return about 11,850, 10,767 and 12,051 chars (was 14,778, 12,962 and 23,240): the product name as H1, the provider, facts, data dictionary, description with its lines, countries, volume, pricing, sizes, quality, delivery, use cases, categories and FAQ
   - not covered: a link that wraps a heading still converts to invalid Markdown (it was in the sidebar, now removed); the FAQ keeps its "similar products" answer; the country list is one country per line
 
-- [ ] SIT-031 Return clean valid Markdown for Capterra review pages		#extraction
+- [x] SIT-031 Return clean valid Markdown for Capterra review pages		#extraction
   Capterra review pages (`capterra.com/p/<id>/<product>/reviews/`) return only the product reviews as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://www.capterra.com/p/150854/Apify/reviews/`
   - `https://www.capterra.com/p/202311/Coupler-io/reviews/`
   - `https://www.capterra.com/p/166110/Iconosquare/reviews/`
+
+  **Implemented:**
+  - a `capterra.com` rule for `/p/*/*/reviews/` (query such as `?page=2` included) drops the hero (product name, overall rating, View alternatives, verification note, Last updated), the Pros and Cons in Reviews excerpts, the sort and filter rows, reviewer avatars (initials), the Review Source label, the login prompt on gated reviews and the Similar Products sidebar. The excerpt removal never matches a container that holds review cards
+  - no engine change: the output was already valid Markdown; the defect was page chrome
+  - the check URLs return 14,821, 29,744 and 26,948 chars (was 19,252, 33,370 and 30,230): `# Reviews of <product>`, the Ease of use and Customer Service ratings, `## Showing most helpful reviews` with the review count, then each review (reviewer, `###` title, date, rating, answers, switched from / alternatives, vendor response); gated reviews keep their role, rating, date and the AI summary
+  - not covered: the product's overall rating (it was in the hero; rs-trafilatura drops the hero on most pages once its notes are gone); adjacent alternative links run together (`[A](…)[B](…)`, the gap is CSS); line breaks inside review text are joined; per-review detailed ratings and the review-source tooltip (hover popovers); the reviewer block stands before the review's `###` title (page order); `&amp;` and U+FFFD come from the site's data
 
 - [ ] SIT-032 Return clean valid Markdown for n8n integration and workflow pages		#extraction
   n8n integration (`n8n.io/integrations/...`) and workflow template (`n8n.io/workflows/<id>-<slug>/`) pages return only their own content as clean valid Markdown.

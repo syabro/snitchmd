@@ -1,0 +1,47 @@
+diff --git a/rules.json b/rules.json
+index a0de053..3731240 100644
+--- a/rules.json
++++ b/rules.json
+@@ -114,6 +114,20 @@
+         "section.content-section:has(.product-card) > h2",
+         ".product-sidebar"
+       ]
++    },
++    {
++      "host": "capterra.com",
++      "path": "/p/*/*/reviews/",
++      "remove": [
++        "div.mb-8:has([data-testid=\"view-alternatives-button\"])",
++        "div.gap-y-6:has(.grid-rows-2):not(:has(div[id^=\"review-\"]))",
++        "div.items-center:has([data-testid=\"filters-sort-by\"])",
++        "div.flex-wrap:has([data-testid^=\"filter-\"])",
++        "div[id^=\"review-\"] .rounded-full",
++        "div[id^=\"review-\"] .z-10",
++        "[aria-labelledby=\"review-source-label\"]",
++        "div.sticky.top-32"
++      ]
+     }
+   ]
+ }
+diff --git a/tests/rules.bats b/tests/rules.bats
+index 704f213..a924f73 100644
+--- a/tests/rules.bats
++++ b/tests/rules.bats
+@@ -70,6 +70,17 @@ fetch_with_rules() {
+   done
+ }
+ 
++@test "capterra review page returns only the reviews as clean Markdown" {
++  fetch_with_rules "https://www.capterra.com/p/202311/Coupler-io/reviews/"
++  [[ "$output" == $'# Reviews of Coupler.io\n\n'* ]]
++  for part in $'\n\n## Showing most helpful reviews\n\n' $'\n\nShowing 1-25 of ' $'\n\n### "'; do
++    [[ "$output" == *"$part"* ]]
++  done
++  for chrome in "View alternatives" "Provider data verified" "Last updated" "Pros and Cons in Reviews" "Sort by:" "Review Source" "Log in to unlock" "Unlock full review" "Similar Products"; do
++    [[ "$output" != *"$chrome"* ]]
++  done
++}
++
+ @test "x profile returns bio, pinned post, and recent posts" {
+   fetch_with_rules "https://x.com/can1357"
+   [[ "$output" == *"I break software for a living"* ]]

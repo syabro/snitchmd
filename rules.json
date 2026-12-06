@@ -114,6 +114,20 @@
         "section.content-section:has(.product-card) > h2",
         ".product-sidebar"
       ]
+    },
+    {
+      "host": "capterra.com",
+      "path": "/p/*/*/reviews/",
+      "remove": [
+        "div.mb-8:has([data-testid=\"view-alternatives-button\"])",
+        "div.gap-y-6:has(.grid-rows-2):not(:has(div[id^=\"review-\"]))",
+        "div.items-center:has([data-testid=\"filters-sort-by\"])",
+        "div.flex-wrap:has([data-testid^=\"filter-\"])",
+        "div[id^=\"review-\"] .rounded-full",
+        "div[id^=\"review-\"] .z-10",
+        "[aria-labelledby=\"review-source-label\"]",
+        "div.sticky.top-32"
+      ]
     }
   ]
 }
