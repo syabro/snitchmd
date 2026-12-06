@@ -225,3 +225,29 @@ network fetching.
   - elements carrying a `slot` attribute outside shadow-host light DOM now render in HTML, Markdown, and clutter-filtered dumps instead of being dropped
   - `snitchmd https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` now returns the post and all 25 SSR comments (10,854 chars, quality 0.75, no `alb.reddit.com` ad links); the remaining comments stay behind Reddit's lazy-loaded "more replies" links
   - unassigned light-DOM children of real shadow hosts remain omitted
+
+- [ ] SIT-027 Clean up Markdown extraction on Upwork job pages		#extraction
+  Fetching an Upwork job URL returns a single clean copy of the job description and listing metadata.
+
+  `snitchmd --no-cache https://www.upwork.com/freelance-jobs/apply/TikTok-LIVE-Data-Extraction-Automation-Developer-High-Volume-Data-Collection_~022121010459252528634` currently returns 21,586 characters (`title=""`, `quality=null`, served via Upwork's `text/markdown` response) with heavy noise:
+  - the full job description appears three times (in the YAML frontmatter `description`, in the `Summary` body, and inside a trailing `schema.org` `JobPosting` JSON-LD block)
+  - the JSON-LD block dumps an `applicantLocationRequirements` array of ~240 countries
+  - similar-jobs cards and Upwork marketing/signup blocks follow the listing ("Explore similar jobs on Upwork", "How it works", "About Upwork", "Find the best freelance jobs", "Trusted by", login/signup CTAs)
+
+  DoD:
+  - `snitchmd --no-cache https://www.upwork.com/freelance-jobs/apply/TikTok-LIVE-Data-Extraction-Automation-Developer-High-Volume-Data-Collection_~022121010459252528634` returns the job title, job description once, and listing metadata (budget/terms, skills, activity, client info)
+  - the output excludes the duplicated frontmatter and JSON-LD copies, the country list dump, similar-jobs cards, and Upwork marketing/signup sections
+
+- [ ] SIT-028 Clean up Reddit post Markdown formatting and ad/UI clutter		#extraction
+  Reddit post URLs output valid Markdown paragraphs, headings, and links for the post and comments.
+
+  `snitchmd --no-cache https://www.reddit.com/r/DigitalMarketing/comments/1qzyxik/breaking_down_tool_for_tiktok/` extracts the post and comments (`quality=0.75`, 3,073 chars), but the Markdown is malformed and includes non-content noise:
+  - raw HTML indentation and newlines split headings (`#\n    Breaking Down Tool for TikTok`), stretch links across multiple lines with empty `[](...)` / `[  ](...)` anchors, and indent every post paragraph by 6 spaces (turning the post body into indented code blocks in Markdown renderers)
+  - an inline promoted video ad (`MetaforDevelopers`, `0:00 / 0:00`) between the post and comments slips past the current `a[href^="https://alb.reddit.com/"]` rule
+  - comment-section UI chrome leaks into the text (`Sort by:`, `Open comment sort options`, `Comments Section`, `Vote`)
+  - `final_url` retains Reddit's JS-challenge query parameters (`?solution=...&js_challenge=1&jsc_token=...&jsc_orig_r=`)
+
+  DoD:
+  - `snitchmd --no-cache https://www.reddit.com/r/DigitalMarketing/comments/1qzyxik/breaking_down_tool_for_tiktok/` outputs a valid single-line heading, unindented Markdown paragraphs, and intact links for the post and comments
+  - the output excludes the promoted video ad block and comment-section UI chrome (`Sort by`, `Open comment sort options`, `Vote`)
+  - existing Reddit post and feed behavior (`SIT-020`, `SIT-025`) keeps working without regression
