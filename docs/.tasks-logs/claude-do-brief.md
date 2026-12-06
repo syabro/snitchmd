@@ -35,8 +35,23 @@ Each task is a business requirement: `snitchmd <url>` on a class of pages return
 - `tests/rules.bats` now has live tests for the Upwork and Reddit rules; they must keep passing.
 - Before the final live check, make sure `dist/snitchmd` was rebuilt after the last source change.
 
+## Decisions added during SIT-029
+
+- Live test budget: do not run the full `just test-rules`. Run only your own new test with `bats tests/rules.bats -f '<name fragment>'`. The supervisor runs the full live suite once at the end of the batch.
+- Do not vendor third-party crates wholesale to change a few lines (rs-trafilatura is about 23k lines). Defects of the extractor are worked around in the project's own code that prepares the extractor input (`dump.zig`, extractor path only) or in the wrapper, and noted as an upstream defect in the docs. The small converter copy in `src/rust/html2md` is the one existing exception.
+- Known extractor defect: rs-trafilatura's `NAVIGATION_CLASS` pattern (`top[-_]?nav` and similar) matches utility class tokens and drops real content as navigation.
+
+## Facts added after SIT-029 (commit 44e9860)
+
+- The extractor input now leaves out class tokens containing `:` (`drop_variant_classes` in `dump.zig`), which works around the `NAVIGATION_CLASS` defect. `--dump html` and `--html-output` are unchanged.
+- The converter keeps a heading and a fenced code block inside their list item.
+- Lightpanda does not match `:has(> …)` selectors correctly. Do not build a rule on that form without checking it on the real binary.
+- `--html-output` saves the HTML after rule removals. To judge whether a rule removes real content, compare against HTML saved without the rule.
+- `tests/rules.bats` now also has a live test for Shopify App Store listings.
+
 ## Hard rules
 
+- Fetch pages only with snitchmd (`dist/snitchmd`). No `curl`, `wget` or other fetchers against target sites, including their CDN assets.
 - Network: anti-bot systems flag an IP after about 25 requests a day to one domain. Keep live fetches per domain low (aim under 10 per task). Save a page once (`--html-output FILE`, or the Markdown output) and iterate on the saved copy when possible.
 - No background processes: no `nohup`, `&`, `setsid`, `run_in_background`. Every command runs in the foreground with a timeout. Long commands (builds, Pi reviews) get `timeout: 600000` in the Bash call.
 - Stay inside the project root. Temp files go to `/private/tmp/claude-501/-Users-syabro-code-labs-snitchmd/7bf5df29-e388-456f-a026-76e0cf5f8a63/scratchpad/`. Never write into `$HOME`.
