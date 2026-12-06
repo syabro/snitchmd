@@ -160,6 +160,19 @@ fetch_with_rules() {
   [[ "$output" == *'```json'* && "$output" != *"mcpServers"* ]]
 }
 
+@test "shopify community thread returns the discussion as clean Markdown" {
+  fetch_with_rules "https://community.shopify.com/t/best-app-for-bulk-uploading-resizing-images/54918"
+  [[ "$output" == $'# Best App for Bulk Uploading & Resizing Images?\n\n**Author:** [@WeStan](https://community.shopify.com/u/WeStan)\\\n**Post date:** ['* ]]
+  [[ "$output" == *$'\n\nI’m currently in the process of preparing hundreds of listings'* ]]
+  # Every post keeps its author line, followed by its date line.
+  authors="$(grep -c '^\*\*Author:\*\* \[@[^]]*\](https://community.shopify.com/u/[^)]*)\\$' <<<"$output" || true)"
+  dated="$(grep -A1 '^\*\*Author:\*\* ' <<<"$output" | grep -c '^\*\*Post date:\*\* \[' || true)"
+  [ "$authors" -ge 3 ] && [ "$dated" -eq "$authors" ]
+  for chrome in "<div" "</div>" "AI-generated summary" "**URL:**" "**Posts on this page:**" "avatars.discourse-cdn.com" "/user_avatar/"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]

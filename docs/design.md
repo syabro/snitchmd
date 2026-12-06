@@ -111,7 +111,7 @@ Reddit renders its ads. The cache key includes a digest of the rules file, so a 
 invalidates cached results.
 
 Rule fields: `host`, `path`, `exactPath`, `waitFor` (`selector`, `minCount`), `content`, `remove`,
-`stylesheets`, `pageType` and `removeSections`. `path` matches by prefix: `/r/*/` also matches
+`stylesheets`, `pageType`, `removeSections`, `removeRanges` and `unwrap`. `path` matches by prefix: `/r/*/` also matches
 `/r/x/comments/…`. `exactPath: true` makes the path match only with exactly the pattern's segments,
 so `/*/*/` matches `/author/actor` and not `/author/actor/api`. `removeSections` lists ATX heading
 lines (`## Title`); from Markdown the server sent itself it cuts each section from that heading to
@@ -119,7 +119,16 @@ the next heading of the same or a higher level. Entries are taken in order, each
 top-level heading after the previous entry's match; headings inside code, HTML blocks, lists and
 quotes do not count (the text is parsed with pulldown-cmark). The kept text is cut from the source,
 not rewritten, so a page with no matching heading comes out byte for byte as sent. Unlike the
-other fields it needs no DOM and keeps the request for Markdown; on an HTML answer it does nothing. `fetch` does not load external stylesheets, so text that the site's
+other fields it needs no DOM and keeps the request for Markdown; on an HTML answer it does nothing.
+`removeRanges` and `unwrap` cut template blocks from such Markdown the same way, comparing source
+lines of top-level blocks (blocks inside lists, quotes, code or a longer HTML block never match).
+A `removeRanges` entry `{from, to}` cuts once, from the first block whose first line starts with
+`from` up to the first block starting with `to`, and only when `from` comes first: on a Discourse
+thread it takes the metadata paragraph and the generated summary above the first post. An `unwrap`
+entry `{open, close, removeImages}` cuts each HTML block that is exactly `open` and the next block
+that is exactly `close`, keeps what is between them, and with `removeImages` cuts the images there
+(post avatars; `--include-images` does not bring them back). They run after `removeSections`.
+`fetch` does not load external stylesheets, so text that the site's
 CSS shows with its line breaks (`white-space: pre-line`) reaches the extractor as one line.
 `stylesheets: true` loads them for the matching pages; `--load-resources` on the command line wins
 over it. `pageType` (`article`, `forum`, `product`, `collection`, `listing`, `documentation`,
@@ -178,9 +187,10 @@ Bloomberg (PerimeterX) blocked intermittently regardless of client.
 - `fetch --json` reports `bot_challenge` (`cloudflare`, `aws_waf`, `vercel`) and `page_status`
   (JS errors, skipped resources, missing APIs).
 - In its default mode (extracting Markdown without scripts, selectors, injected code, or a matching
-  site rule other than one with only `removeSections`), `snitchmd URL` requests Markdown directly
+  site rule other than one with only `removeSections`, `removeRanges` and `unwrap`), `snitchmd URL` requests Markdown directly
   (`Accept: text/markdown`). If the server returns Markdown (such as cloudflare.com), snitchmd
-  passes it through as is, minus the sections a matching rule's `removeSections` names.
+  passes it through as is, minus the sections and blocks a matching rule's `removeSections`,
+  `removeRanges` and `unwrap` name.
 - No `window.chrome`, plugins, WebGL, service workers, `navigator.getBattery`, `getUserMedia`.
 
 ## Alternatives

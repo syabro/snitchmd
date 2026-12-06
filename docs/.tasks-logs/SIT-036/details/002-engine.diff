@@ -1,0 +1,746 @@
+--- a/src/rust/trafilatura/src/sections.rs
++++ b/src/rust/trafilatura/src/sections.rs
+@@ -1,5 +1,6 @@
+-// snitchmd: removes named sections from Markdown a server sent (a site rule's
+-// `removeSections`). The kept text is cut from the source, never re-serialized.
++// snitchmd: removes named sections and template blocks from Markdown a server
++// sent (a site rule's `removeSections`, `removeRanges` and `unwrap`). The kept
++// text is cut from the source, never re-serialized.
+ 
+ use pulldown_cmark::{Event, Options, Parser, Tag};
+ use std::ops::Range;
+@@ -14,7 +15,7 @@
+     let mut cuts: Vec<Range<usize>> = Vec::new();
+     let mut from = 0;
+     for wanted in headings {
+-        let Some(i) = (from..found.len()).find(|&i| heading_line(text, &found[i].1) == *wanted) else {
++        let Some(i) = (from..found.len()).find(|&i| first_line(text, &found[i].1) == *wanted) else {
+             continue;
+         };
+         let (level, range) = &found[i];
+@@ -47,6 +48,158 @@
+     Some(kept)
+ }
+ 
++/// A rule's `removeRanges` entry: the blocks from the first top-level block
++/// starting with `from` up to the first one starting with `to`.
++pub struct BlockRange<'a> {
++    pub from: &'a str,
++    pub to: &'a str,
++}
++
++/// A rule's `unwrap` entry: a top-level HTML block that is exactly `open` and
++/// the next top-level block that is exactly `close`.
++pub struct Wrapper<'a> {
++    pub open: &'a str,
++    pub close: &'a str,
++    pub remove_images: bool,
++}
++
++/// `text` without the template blocks the entries name, or None when none
++/// matched. A range is cut once, and only when its `from` block comes before
++/// the first `to` block, which stays. A wrapper loses its `open` and `close`
++/// blocks and keeps what is between them, minus the images there with
++/// `remove_images`; an `open` without a `close` before the next `open` is left
++/// alone. Only blocks outside any container count, so text inside lists,
++/// quotes, code or a longer HTML block never matches.
++pub fn cut_blocks(text: &str, ranges: &[BlockRange], wrappers: &[Wrapper]) -> Option<String> {
++    let (blocks, images) = top_level_blocks(text);
++    // (range, whole blocks): a block cut keeps the text around it apart, an image cut does not.
++    let mut cuts: Vec<(Range<usize>, bool)> = Vec::new();
++    for range in ranges {
++        let Some(to) = blocks.iter().position(|b| first_line(text, b).starts_with(range.to)) else {
++            continue;
++        };
++        if let Some(from) = blocks[..to].iter().position(|b| first_line(text, b).starts_with(range.from)) {
++            cuts.push((blocks[from].start..blocks[to].start, true));
++        }
++    }
++    for wrapper in wrappers {
++        let is_open = |b: &Range<usize>| block_text(text, b) == wrapper.open;
++        for (i, open) in blocks.iter().enumerate() {
++            if !is_open(open) {
++                continue;
++            }
++            let Some(close) = blocks[i + 1..].iter().find(|b| is_open(b) || block_text(text, b) == wrapper.close) else {
++                continue;
++            };
++            if is_open(close) {
++                continue;
++            }
++            cuts.push((open.start..skip_blank_lines(text, open.end), true));
++            cuts.push((close.start..skip_blank_lines(text, close.end), true));
++            if wrapper.remove_images {
++                for image in images.iter().filter(|r| r.start >= open.end && r.end <= close.start) {
++                    cuts.push((image.start..with_spare_space(text, image), false));
++                }
++            }
++        }
++    }
++    if cuts.is_empty() {
++        return None;
++    }
++    cuts.sort_by_key(|(r, _)| r.start);
++
++    let mut kept = String::with_capacity(text.len());
++    let mut at = 0;
++    let mut after_block = false;
++    for (cut, block) in cuts {
++        if cut.start > at {
++            if after_block {
++                keep_apart(&mut kept);
++            }
++            kept.push_str(&text[at..cut.start]);
++        }
++        if cut.end > at {
++            at = cut.end;
++            after_block = block;
++        }
++    }
++    if at == text.len() && after_block {
++        kept.truncate(without_trailing_blank_lines(&kept).len());
++    } else if after_block {
++        keep_apart(&mut kept);
++    }
++    kept.push_str(&text[at..]);
++    Some(kept)
++}
++
++/// Ends `kept` with a blank line unless it has one, so the text before a cut
++/// cannot run into what follows it (a paragraph line above a setext heading
++/// becomes part of the heading).
++fn keep_apart(kept: &mut String) {
++    if !kept.is_empty() && !ends_with_blank_line(kept) {
++        kept.push_str(if kept.ends_with("\r\n") { "\r\n" } else { "\n" });
++    }
++}
++
++/// Top-level blocks (outside lists, quotes and other containers) and all
++/// images, as source ranges.
++fn top_level_blocks(text: &str) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
++    let mut depth = 0usize;
++    let (mut blocks, mut images) = (Vec::new(), Vec::new());
++    for (event, range) in Parser::new_ext(text, Options::empty()).into_offset_iter() {
++        match event {
++            Event::Start(tag) => {
++                if depth == 0 {
++                    blocks.push(range.clone());
++                }
++                if matches!(tag, Tag::Image { .. }) {
++                    images.push(range);
++                }
++                depth += 1;
++            }
++            Event::End(_) => depth -= 1,
++            // Leaf blocks without a start tag (a thematic break, raw HTML outside a block).
++            _ if depth == 0 => blocks.push(range),
++            _ => {}
++        }
++    }
++    (blocks, images)
++}
++
++/// The block's first source line without its line ending.
++fn first_line<'a>(text: &'a str, block: &Range<usize>) -> &'a str {
++    text[block.clone()].lines().next().unwrap_or("")
++}
++
++/// The block's source without trailing whitespace and line endings.
++fn block_text<'a>(text: &'a str, block: &Range<usize>) -> &'a str {
++    text[block.clone()].trim_end()
++}
++
++/// The offset after `at` and the blank lines that follow it.
++fn skip_blank_lines(text: &str, at: usize) -> usize {
++    let mut end = at;
++    for line in text[at..].split_inclusive('\n') {
++        if !line.trim_matches([' ', '\t', '\r', '\n']).is_empty() {
++            break;
++        }
++        end += line.len();
++    }
++    end
++}
++
++/// The end of an image cut: the space after the image goes too when a space or
++/// the line start precedes it, so no double space is left.
++fn with_spare_space(text: &str, image: &Range<usize>) -> usize {
++    let before = text[..image.start].chars().next_back();
++    let spaced_before = matches!(before, None | Some(' ' | '\n'));
++    if spaced_before && text[image.end..].starts_with(' ') {
++        image.end + 1
++    } else {
++        image.end
++    }
++}
++
+ /// `s` up to and including the line ending of its last non-blank line.
+ fn without_trailing_blank_lines(s: &str) -> &str {
+     let mut end = s.len();
+@@ -86,16 +239,78 @@
+     out
+ }
+ 
+-/// The heading's first source line without its line ending.
+-fn heading_line<'a>(text: &'a str, range: &Range<usize>) -> &'a str {
+-    text[range.clone()].lines().next().unwrap_or("")
+-}
+-
+ #[cfg(test)]
+ mod tests {
+-    use super::remove_sections;
++    use super::{cut_blocks, remove_sections, BlockRange, Wrapper};
+ 
++    const PREAMBLE: BlockRange = BlockRange { from: "**URL:** ", to: "<div class=\"post-metadata\">" };
++    const META: Wrapper = Wrapper { open: "<div class=\"post-metadata\">", close: "</div>", remove_images: true };
++
+     #[test]
++    fn a_forum_thread_keeps_its_posts_without_the_template() {
++        let md = "# Title\n\n**URL:** <https://e.com/t/a/1>\\\n**Page:** 1\n\n## AI-generated summary\n\nSummary.\n\n- point\n\n\
++<div class=\"post-metadata\">\n\n**Author:** ![ann](https://e.com/a.png) [@ann](https://e.com/u/ann)\\\n**Post date:** [May 1](https://e.com/t/a/1/1)\n\n</div>\n\n\
++# Own heading\n\n**URL:** in a post stays\n\n## AI-generated summary\n\nThe author's heading stays, so does ![shot](https://e.com/s.png).\n\n---\n\n\
++<div class=\"post-metadata\">\n\n**Author:** ![bob](https://e.com/b.png) [@bob](https://e.com/u/bob)\\\n**Post date:** [May 2](https://e.com/t/a/1/2)\n\n</div>\n\n\
++<div class=\"note\">\nraw HTML stays\n</div>\n\n[![](https://e.com/t.jpg)](https://e.com/v)\n";
++        let expected = "# Title\n\n\
++**Author:** [@ann](https://e.com/u/ann)\\\n**Post date:** [May 1](https://e.com/t/a/1/1)\n\n\
++# Own heading\n\n**URL:** in a post stays\n\n## AI-generated summary\n\nThe author's heading stays, so does ![shot](https://e.com/s.png).\n\n---\n\n\
++**Author:** [@bob](https://e.com/u/bob)\\\n**Post date:** [May 2](https://e.com/t/a/1/2)\n\n\
++<div class=\"note\">\nraw HTML stays\n</div>\n\n[![](https://e.com/t.jpg)](https://e.com/v)\n";
++        assert_eq!(cut_blocks(md, &[PREAMBLE], &[META]).unwrap(), expected);
++    }
++
++    #[test]
++    fn a_range_runs_only_before_its_first_end_block() {
++        // No metadata before the first post: the post's own `**URL:**` paragraph stays.
++        let md = "# T\n\n<div class=\"post-metadata\">\n\nA\n\n</div>\n\n**URL:** mine\n\n<div class=\"post-metadata\">\n";
++        assert_eq!(cut_blocks(md, &[PREAMBLE], &[]), None);
++        // No end block at all: nothing is cut.
++        assert_eq!(cut_blocks("# T\n\n**URL:** x\n\ntext\n", &[PREAMBLE], &[]), None);
++    }
++
++    #[test]
++    fn template_lines_inside_containers_do_not_match() {
++        let md = "- <div class=\"post-metadata\">\n\n  x\n\n  </div>\n\n> <div class=\"post-metadata\">\n>\n> </div>\n\n\
++```\n<div class=\"post-metadata\">\n\n</div>\n```\n\n    <div class=\"post-metadata\">\n\n    </div>\n\n\
++<div class=\"post-metadata\">\nspills into the block\n\n</div>\n";
++        assert_eq!(cut_blocks(md, &[PREAMBLE], &[META]), None);
++    }
++
++    #[test]
++    fn an_open_block_without_its_close_stays() {
++        let md = "<div class=\"post-metadata\">\n\nA ![a](https://e.com/a.png) b\n\n<div class=\"post-metadata\">\n\nB\n\n</div>\n";
++        assert_eq!(cut_blocks(md, &[], &[META]).unwrap(), "<div class=\"post-metadata\">\n\nA ![a](https://e.com/a.png) b\n\nB\n");
++    }
++
++    #[test]
++    fn a_block_cut_keeps_the_text_around_it_apart() {
++        // An HTML block may interrupt a paragraph; joined directly, `intro` would run into the post.
++        let md = "intro\n<div class=\"post-metadata\">\n\n**A**\n\n</div>\n\nend\n";
++        assert_eq!(cut_blocks(md, &[], &[META]).unwrap(), "intro\n\n**A**\n\nend\n");
++        let md = "intro\r\n<div class=\"post-metadata\">\r\n\r\n**A**\r\n\r\n</div>\r\n";
++        assert_eq!(cut_blocks(md, &[], &[META]).unwrap(), "intro\r\n\r\n**A**\r\n");
++    }
++
++    #[test]
++    fn an_image_cut_leaves_no_double_space() {
++        let wrap = |inner: &str| format!("<div class=\"post-metadata\">\n\n{inner}\n\n</div>\n");
++        assert_eq!(cut_blocks(&wrap("**A:** ![a](u) [@a](p)"), &[], &[META]).unwrap(), "**A:** [@a](p)\n");
++        assert_eq!(cut_blocks(&wrap("![a](u \"t\") [@a](p)"), &[], &[META]).unwrap(), "[@a](p)\n");
++        assert_eq!(cut_blocks(&wrap("x![a](u)y"), &[], &[META]).unwrap(), "xy\n");
++        let keep = Wrapper { remove_images: false, ..META };
++        assert_eq!(cut_blocks(&wrap("![a](u) [@a](p)"), &[], &[keep]).unwrap(), "![a](u) [@a](p)\n");
++    }
++
++    #[test]
++    fn nothing_named_or_matched_returns_none() {
++        let md = "# T\n\n<div class=\"post\">\n\nx\n\n</div>\n";
++        assert_eq!(cut_blocks(md, &[], &[]), None);
++        assert_eq!(cut_blocks(md, &[PREAMBLE], &[META]), None);
++    }
++
++    #[test]
+     fn removes_a_section_up_to_the_next_heading_of_its_level() {
+         let md = "# T\n\nintro\n\n## Drop\n\ngone\n\n### Inner\n\nalso gone\n\n## Keep\n\nkept\n";
+         assert_eq!(remove_sections(md, &["## Drop"]).unwrap(), "# T\n\nintro\n\n## Keep\n\nkept\n");
+--- a/src/rust/trafilatura/src/lib.rs
++++ b/src/rust/trafilatura/src/lib.rs
+@@ -145,8 +145,56 @@
+     sections::remove_sections(text, &wanted).map_or_else(none, |kept| give(&kept))
+ }
+ 
+-/// Frees bytes returned by `trafilatura_remove_sections`.
++/// A `removeRanges` entry as Zig passes it.
++#[repr(C)]
++pub struct TrafilaturaRange {
++    pub from: TrafilaturaSlice,
++    pub to: TrafilaturaSlice,
++}
++
++/// An `unwrap` entry as Zig passes it.
++#[repr(C)]
++pub struct TrafilaturaWrapper {
++    pub open: TrafilaturaSlice,
++    pub close: TrafilaturaSlice,
++    pub remove_images: bool,
++}
++
++/// `markdown` without the template blocks named by `ranges` and `wrappers`
++/// (see `sections.rs`); null when none matched, so the caller keeps the text it
++/// sent. Freed with `trafilatura_bytes_free`.
+ #[no_mangle]
++pub extern "C" fn trafilatura_cut_blocks(
++    markdown: TrafilaturaSlice,
++    ranges: *const TrafilaturaRange,
++    ranges_len: usize,
++    wrappers: *const TrafilaturaWrapper,
++    wrappers_len: usize,
++) -> TrafilaturaBytes {
++    let Some(text) = read_str(&markdown) else {
++        return none();
++    };
++    let ranges: Vec<sections::BlockRange> = (0..ranges_len)
++        .filter_map(|i| {
++            let r = unsafe { &*ranges.add(i) };
++            Some(sections::BlockRange { from: read_str(&r.from)?, to: read_str(&r.to)? })
++        })
++        .collect();
++    let wrappers: Vec<sections::Wrapper> = (0..wrappers_len)
++        .filter_map(|i| {
++            let w = unsafe { &*wrappers.add(i) };
++            Some(sections::Wrapper { open: read_str(&w.open)?, close: read_str(&w.close)?, remove_images: w.remove_images })
++        })
++        .collect();
++    sections::cut_blocks(text, &ranges, &wrappers).map_or_else(none, |kept| give(&kept))
++}
++
++fn read_str(slice: &TrafilaturaSlice) -> Option<&str> {
++    read_bytes(slice.ptr, slice.len).and_then(|b| std::str::from_utf8(b).ok())
++}
++
++/// Frees bytes returned by `trafilatura_remove_sections` and `trafilatura_cut_blocks`.
++#[no_mangle]
+ pub extern "C" fn trafilatura_bytes_free(bytes: TrafilaturaBytes) {
+     if bytes.ptr.is_null() {
+         return;
+--- a/src/site_rules.zig
++++ b/src/site_rules.zig
+@@ -53,8 +53,29 @@
+     /// server sent itself. It does not need the DOM, so unlike the fields
+     /// above it keeps the request for Markdown.
+     removeSections: []const []const u8 = &.{},
++    /// Template blocks cut from Markdown the server sent, also keeping the
++    /// request for Markdown: one run of blocks before the content starts, and
++    /// wrappers around each part of it.
++    removeRanges: []const BlockRange = &.{},
++    unwrap: []const Wrapper = &.{},
+     /// The path must have exactly the pattern's segments, not just start with them.
+     exactPath: bool = false,
++};
++
++/// From the first top-level block starting with `from` up to the first one
++/// starting with `to`, cut once and only when `from` comes first.
++pub const BlockRange = struct {
++    from: []const u8,
++    to: []const u8,
++};
++
++/// A top-level HTML block equal to `open` and the next top-level block equal
++/// to `close` are cut, the blocks between them kept; `removeImages` also cuts
++/// the images between them.
++pub const Wrapper = struct {
++    open: []const u8,
++    close: []const u8,
++    removeImages: bool = false,
+ };
+ 
+ pub const Rules = struct {
+@@ -262,8 +283,20 @@
+     for (rule.removeSections) |heading| {
+         if (!isAtxHeading(heading)) return error.InvalidRule;
+     }
++    for (rule.removeRanges) |range| {
++        if (!isOneLine(range.from) or !isOneLine(range.to)) return error.InvalidRule;
++    }
++    for (rule.unwrap) |wrapper| {
++        if (!isOneLine(wrapper.open) or !isOneLine(wrapper.close)) return error.InvalidRule;
++    }
+ }
+ 
++/// Block entries are compared with source lines: an empty one would match
++/// every block, a line break never matches.
++fn isOneLine(text: []const u8) bool {
++    return text.len > 0 and std.mem.indexOfAny(u8, text, "\r\n") == null;
++}
++
+ /// `#` to `######`, a space, then text, on one line.
+ fn isAtxHeading(line: []const u8) bool {
+     const level = std.mem.indexOfNone(u8, line, "#") orelse return false;
+@@ -374,6 +407,33 @@
+     }
+ }
+ 
++test "site_rules: parse reads removeRanges and unwrap entries" {
++    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++
++    const rules = try parse(a,
++        \\{"rules": [{"host": "e.com", "path": "/", "removeRanges": [{"from": "**URL:** ", "to": "<div class=\"m\">"}],
++        \\  "unwrap": [{"open": "<div class=\"m\">", "close": "</div>", "removeImages": true}, {"open": "<aside>", "close": "</aside>"}]}]}
++    );
++    const rule = rules.rules[0];
++    try testing.expectEqualStrings("**URL:** ", rule.removeRanges[0].from);
++    try testing.expectEqualStrings("<div class=\"m\">", rule.removeRanges[0].to);
++    try testing.expect(rule.unwrap[0].removeImages);
++    try testing.expect(!rule.unwrap[1].removeImages);
++
++    for ([_][]const u8{
++        "\"removeRanges\": [{\"from\": \"\", \"to\": \"x\"}]",
++        "\"removeRanges\": [{\"from\": \"x\", \"to\": \"a\\nb\"}]",
++        "\"removeRanges\": [{\"from\": \"x\"}]",
++        "\"unwrap\": [{\"open\": \"<div>\", \"close\": \"\"}]",
++        "\"unwrap\": [{\"open\": \"<div>\\r\", \"close\": \"</div>\"}]",
++    }) |bad| {
++        const json = try std.fmt.allocPrint(a, "{{\"rules\": [{{\"host\": \"e.com\", \"path\": \"/\", {s}}}]}}", .{bad});
++        try testing.expect(std.meta.isError(parse(a, json)));
++    }
++}
++
+ test "site_rules: exactPath matches only the pattern's segments" {
+     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+     defer arena.deinit();
+@@ -491,6 +551,19 @@
+     try testing.expectEqual(null, actor.content);
+     try testing.expectEqual(0, actor.remove.len);
+     try testing.expectEqual(null, match(rules, "https://apify.com/foxlabs/company-enrichment/api"));
++
++    // Shopify Community: threads cut the Discourse template from its own
++    // Markdown; single-post URLs stay as sent; the App Store keeps its rule.
++    const thread = match(rules, "https://community.shopify.com/t/image-alt-text-bulk-editing/416660").?;
++    try testing.expectEqual(1, thread.removeRanges.len);
++    try testing.expectEqual(1, thread.unwrap.len);
++    try testing.expectEqual(0, thread.removeSections.len);
++    try testing.expectEqual(null, thread.content);
++    try testing.expectEqual(0, thread.remove.len);
++    try testing.expectEqual(null, match(rules, "https://community.shopify.com/t/image-alt-text-bulk-editing/416660/4"));
++    const app = match(rules, "https://apps.shopify.com/judgeme").?;
++    try testing.expectEqual(0, app.removeRanges.len + app.unwrap.len);
++    try testing.expect(app.remove.len > 0);
+ }
+ 
+ test "site_rules: own rules win over downloaded ones and change the digest" {
+--- a/src/lightpanda.zig
++++ b/src/lightpanda.zig
+@@ -202,9 +202,11 @@
+     remove: []const [:0]const u8 = &.{},
+     stylesheets: bool = false,
+     page_type: ?trafilatura.PageType = null,
+-    /// Acts on Markdown the server sent, so `any` leaves it out: it must not
+-    /// turn the request for Markdown off.
++    /// These three act on Markdown the server sent, so `any` leaves them out:
++    /// they must not turn the request for Markdown off.
+     remove_sections: []const []const u8 = &.{},
++    remove_ranges: []const site_rules.BlockRange = &.{},
++    unwrap: []const site_rules.Wrapper = &.{},
+ 
+     fn any(self: RuleOpts) bool {
+         return self.wait_for != null or self.content != null or self.remove.len > 0 or
+@@ -223,6 +225,8 @@
+     opts.rule.stylesheets = rule.stylesheets;
+     opts.rule.page_type = rule.pageType;
+     opts.rule.remove_sections = rule.removeSections;
++    opts.rule.remove_ranges = rule.removeRanges;
++    opts.rule.unwrap = rule.unwrap;
+ }
+ 
+ /// snitchmd: the sub-resources a session loads, with stylesheets added when
+@@ -717,6 +721,8 @@
+             var extract = opts.extract;
+             extract.page_type = opts.rule.page_type;
+             extract.remove_sections = opts.rule.remove_sections;
++            extract.remove_ranges = opts.rule.remove_ranges;
++            extract.unwrap = opts.rule.unwrap;
+             try trafilatura.render(arena.allocator(), state, opts.dump, extract, writer, frame);
+         },
+         .markdown_full => try markdown.dump(state, .{ .max_bytes = opts.dump.max_bytes }, writer, frame),
+@@ -1176,6 +1182,112 @@
+     try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, html.frame().?, false, &plain.writer);
+     try testing.expectString(plain.written(), aw.written());
+     try testing.expect(std.mem.indexOf(u8, aw.written(), "Run it from code.") != null);
++}
++
++test "fetch: the shipped shopify community rule keeps each post and cuts the thread template" {
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    var opts: FetchOpts = .{ .dump = .{}, .dump_mode = .markdown };
++    applySiteRule(&opts, site_rules.match(try site_rules.parse(testing.arena_allocator, bytes), "https://community.shopify.com/t/pick-a-lighthouse-lamp/101").?);
++    try testing.expect(acceptsMarkdown(opts));
++
++    const session = testing.test_session;
++    defer session.closeAllPages();
++    const url = "http://127.0.0.1:9582/markdown-thread";
++    const served = try session.createPage();
++    try served.navigate(url, navigateOpts(opts));
++    const html = try session.createPage();
++    try html.navigate(url, navigateOpts(.{ .dump = .{} }));
++    var runner = session.runner(.{});
++    try runner.waitForAll(2000, .{ .until = .load });
++
++    // The metadata paragraph, the generated summary, the wrappers and the
++    // avatars go; the posts' own headings, `**URL:**` text, raw HTML, code and
++    // images stay.
++    const expected =
++        \\# Pick a lighthouse lamp
++        \\
++        \\**Author:** [@keeper\_ann](https://forum.example.com/u/keeper_ann)\
++        \\**Post date:** [March 3, 2026, 9:00am UTC](https://forum.example.com/t/pick-a-lighthouse-lamp/101/1 "2026-03-03T09:00:00Z")
++        \\
++        \\Which lamp throws the farthest beam?
++        \\
++        \\---
++        \\
++        \\**Author:** [@rocky](https://forum.example.com/u/rocky)\
++        \\**Post date:** [March 4, 2026, 7:15pm UTC](https://forum.example.com/t/pick-a-lighthouse-lamp/101/2 "2026-03-04T19:15:00Z")
++        \\
++        \\# A Fresnel lens
++        \\
++        \\**URL:** of the lens maker stays in my post.
++        \\
++        \\## AI-generated summary
++        \\
++        \\My own heading, my own words. ![Beam at dusk](https://cdn.example.com/uploads/beam.jpg)
++        \\
++        \\<div class="quote">
++        \\A keeper's note in raw HTML.
++        \\</div>
++        \\
++        \\```html
++        \\<div class="post-metadata">
++        \\
++        \\</div>
++        \\```
++        \\
++        \\---
++        \\
++        \\**Author:** [@gull](https://forum.example.com/u/gull)\
++        \\**Post date:** [March 5, 2026, 6:00am UTC](https://forum.example.com/t/pick-a-lighthouse-lamp/101/3 "2026-03-05T06:00:00Z")
++        \\
++        \\[![](https://cdn.example.com/uploads/video.jpg "Lamp test")](https://video.example.com/lamp)
++        \\
++    ;
++
++    var result: trafilatura.Result = .{ .allocator = testing.arena_allocator };
++    var with_result = opts;
++    with_result.extract.result = &result;
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, with_result, served.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++    try testing.expectString(expected[0 .. expected.len - 1], result.markdown);
++    try testing.expectEqual(null, result.quality);
++
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, opts, served.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++
++    // --include-images does not bring the template's avatars back.
++    var images = opts;
++    images.extract.include_images = true;
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, images, served.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++
++    // The cut comes before --dump-max-bytes.
++    var limited = opts;
++    limited.dump.max_bytes = 90;
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, limited, served.frame().?, false, &aw.writer);
++    try testing.expectString(expected[0..90] ++ LimitedWriter.truncation_marker, aw.written());
++
++    // Entries that match nothing: the Markdown stays byte for byte as sent.
++    const no_match: FetchOpts = .{ .dump = .{}, .rule = .{
++        .remove_ranges = &.{.{ .from = "**Topic:** ", .to = "<div class=\"post-metadata\">" }},
++        .unwrap = &.{.{ .open = "<div class=\"post\">", .close = "</div>", .removeImages = true }},
++    } };
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, no_match, served.frame().?, false, &aw.writer);
++    try testing.expectString(@embedFile("browser/tests/snitchmd/discourse_thread.md"), aw.written());
++
++    // An HTML answer goes through extraction; the fields do nothing there.
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{}, .rule = opts.rule }, html.frame().?, false, &aw.writer);
++    var plain: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, html.frame().?, false, &plain.writer);
++    try testing.expectString(plain.written(), aw.written());
+ }
+ 
+ test "fetch: waitOutChallenge waits for a challenge page to pass" {
+--- a/src/browser/trafilatura.zig
++++ b/src/browser/trafilatura.zig
+@@ -8,6 +8,7 @@
+ const LimitedWriter = @import("../LimitedWriter.zig");
+ const RenderTree = @import("RenderTree.zig");
+ const Frame = @import("Frame.zig");
++const site_rules = @import("../site_rules.zig");
+ 
+ /// rs-trafilatura settings, plus an optional slot that receives the extraction.
+ pub const Opts = struct {
+@@ -18,6 +19,9 @@
+     page_type: ?PageType = null,
+     /// ATX heading lines whose sections are cut from Markdown the server sent.
+     remove_sections: []const []const u8 = &.{},
++    /// Template blocks cut from Markdown the server sent (`sections.rs`).
++    remove_ranges: []const site_rules.BlockRange = &.{},
++    unwrap: []const site_rules.Wrapper = &.{},
+     /// snitchmd: filled for the cache, the stderr summary and `--json`.
+     result: ?*Result = null,
+ };
+@@ -43,7 +47,8 @@
+ pub fn render(allocator: std.mem.Allocator, state: RenderTree.State, opts: dump.Opts, extract: Opts, writer: *std.Io.Writer, frame: *Frame) !void {
+     // The server sent Markdown itself: nothing to extract.
+     if (markdown.markdownSource(state.root) != null) {
+-        if (extract.result == null and extract.remove_sections.len == 0) {
++        const cuts = extract.remove_sections.len + extract.remove_ranges.len + extract.unwrap.len;
++        if (extract.result == null and cuts == 0) {
+             return markdown.dump(state, .{ .max_bytes = opts.max_bytes }, writer, frame);
+         }
+         var served: std.Io.Writer.Allocating = .init(allocator);
+@@ -51,7 +56,10 @@
+         try markdown.dump(state, .{}, &served.writer, frame);
+         const cut = try removeSections(allocator, served.written(), extract.remove_sections);
+         defer trafilatura_bytes_free(cut);
+-        const text = cut.slice() orelse served.written();
++        const without_sections = cut.slice() orelse served.written();
++        const blocks_cut = try cutBlocks(allocator, without_sections, extract.remove_ranges, extract.unwrap);
++        defer trafilatura_bytes_free(blocks_cut);
++        const text = blocks_cut.slice() orelse without_sections;
+         const result = extract.result orelse {
+             var limited = LimitedWriter.init(writer, opts.max_bytes);
+             limited.writer.writeAll(text) catch |err| {
+@@ -159,10 +167,31 @@
+     return trafilatura_remove_sections(.{ .ptr = md.ptr, .len = md.len }, slices.ptr, slices.len);
+ }
+ 
++/// `md` without the template blocks `ranges` and `wrappers` name, owned by
++/// Rust; a null slice when nothing matched (or nothing was asked).
++fn cutBlocks(allocator: std.mem.Allocator, md: []const u8, ranges: []const site_rules.BlockRange, wrappers: []const site_rules.Wrapper) !Bytes {
++    if (ranges.len == 0 and wrappers.len == 0) return .{ .ptr = null, .len = 0 };
++    const c_ranges = try allocator.alloc(CRange, ranges.len);
++    defer allocator.free(c_ranges);
++    for (ranges, c_ranges) |r, *c| c.* = .{ .from = .of(r.from), .to = .of(r.to) };
++    const c_wrappers = try allocator.alloc(CWrapper, wrappers.len);
++    defer allocator.free(c_wrappers);
++    for (wrappers, c_wrappers) |w, *c| c.* = .{ .open = .of(w.open), .close = .of(w.close), .remove_images = w.removeImages };
++    return trafilatura_cut_blocks(.of(md), c_ranges.ptr, c_ranges.len, c_wrappers.ptr, c_wrappers.len);
++}
++
+ const Slice = extern struct {
+     ptr: [*]const u8,
+     len: usize,
++
++    fn of(bytes: []const u8) Slice {
++        return .{ .ptr = bytes.ptr, .len = bytes.len };
++    }
+ };
+ 
++const CRange = extern struct { from: Slice, to: Slice };
++const CWrapper = extern struct { open: Slice, close: Slice, remove_images: bool };
++
+ extern "c" fn trafilatura_remove_sections(md: Slice, headings: [*]const Slice, headings_len: usize) Bytes;
++extern "c" fn trafilatura_cut_blocks(md: Slice, ranges: [*]const CRange, ranges_len: usize, wrappers: [*]const CWrapper, wrappers_len: usize) Bytes;
+ extern "c" fn trafilatura_bytes_free(bytes: Bytes) void;
+--- a/src/test_routes.zig
++++ b/src/test_routes.zig
+@@ -404,6 +404,27 @@
+         });
+     }
+ 
++    // snitchmd: a forum thread that answers like Discourse, its own Markdown when asked.
++    if (std.mem.eql(u8, path, "/markdown-thread")) {
++        var it = req.iterateHeaders();
++        while (it.next()) |header| {
++            if (!std.ascii.eqlIgnoreCase(header.name, "accept")) continue;
++            if (std.mem.indexOf(u8, header.value, "text/markdown") == null) break;
++            return req.respond(@embedFile("browser/tests/snitchmd/discourse_thread.md"), .{
++                .extra_headers = &.{
++                    .{ .name = "Content-Type", .value = "text/markdown; charset=utf-8" },
++                    .{ .name = "Vary", .value = "Accept" },
++                },
++            });
++        }
++        return req.respond("<!DOCTYPE html><h1>Pick a lighthouse lamp</h1><div class=\"post-metadata\"><p>keeper_ann</p></div><p>Which lamp throws the farthest beam? A Fresnel lens bends the light of one flame into a beam seen for miles.</p>", .{
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++                .{ .name = "Vary", .value = "Accept" },
++            },
++        });
++    }
++
+     // snitchmd: an actor page that answers like apify.com, its own Markdown when asked.
+     if (std.mem.eql(u8, path, "/markdown-actor")) {
+         var it = req.iterateHeaders();
+--- a/src/browser/tests/snitchmd/discourse_thread.md
++++ b/src/browser/tests/snitchmd/discourse_thread.md
+@@ -0,0 +1,61 @@
++# Pick a lighthouse lamp
++
++**URL:** <https://forum.example.com/t/pick-a-lighthouse-lamp/101>\
++**Category:** Lamps\
++**Tags:** optics, beacons\
++**Created:** [March 3, 2026, 9:00am UTC](https://forum.example.com/t/pick-a-lighthouse-lamp/101 "2026-03-03T09:00:00Z")\
++**Posts on this page:** 3\
++**Page:** 1
++
++## AI-generated summary
++
++Keepers compare lamps.
++
++- Fresnel lenses win.
++
++<div class="post-metadata">
++
++**Author:** ![keeper\_ann](https://cdn.example.com/avatars/ann.png) [@keeper\_ann](https://forum.example.com/u/keeper_ann)\
++**Post date:** [March 3, 2026, 9:00am UTC](https://forum.example.com/t/pick-a-lighthouse-lamp/101/1 "2026-03-03T09:00:00Z")
++
++</div>
++
++Which lamp throws the farthest beam?
++
++---
++
++<div class="post-metadata">
++
++**Author:** ![rocky](https://cdn.example.com/avatars/rocky.png) [@rocky](https://forum.example.com/u/rocky)\
++**Post date:** [March 4, 2026, 7:15pm UTC](https://forum.example.com/t/pick-a-lighthouse-lamp/101/2 "2026-03-04T19:15:00Z")
++
++</div>
++
++# A Fresnel lens
++
++**URL:** of the lens maker stays in my post.
++
++## AI-generated summary
++
++My own heading, my own words. ![Beam at dusk](https://cdn.example.com/uploads/beam.jpg)
++
++<div class="quote">
++A keeper's note in raw HTML.
++</div>
++
++```html
++<div class="post-metadata">
++
++</div>
++```
++
++---
++
++<div class="post-metadata">
++
++**Author:** ![gull](https://cdn.example.com/avatars/gull.png) [@gull](https://forum.example.com/u/gull)\
++**Post date:** [March 5, 2026, 6:00am UTC](https://forum.example.com/t/pick-a-lighthouse-lamp/101/3 "2026-03-05T06:00:00Z")
++
++</div>
++
++[![](https://cdn.example.com/uploads/video.jpg "Lamp test")](https://video.example.com/lamp)

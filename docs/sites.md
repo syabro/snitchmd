@@ -352,12 +352,19 @@ network fetching.
   - the check URLs return 32,161 and 20,923 chars (was 36,853 and 25,442)
   - not covered: actor sub-pages (`/<author>/<actor>/api`, `/input-schema`, `/changelog`, `/examples/<slug>` and others) keep apify's full Markdown. A README with its own H1 named exactly `# Changelog` or `# API` would lose that section instead of the platform one (none of 36 sampled READMEs has an H1). Raw HTML from the author's README (banner images) stays. If apify stops serving Markdown, the page goes through the HTML path with its defects
 
-- [ ] SIT-036 Return clean valid Markdown for Shopify Community threads		#extraction
+- [x] SIT-036 Return clean valid Markdown for Shopify Community threads		#extraction
   Shopify Community threads (`community.shopify.com/t/<slug>/<id>`) return only the discussion as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://community.shopify.com/t/image-alt-text-bulk-editing/416660`
   - `https://community.shopify.com/t/best-app-for-bulk-uploading-resizing-images/54918`
+
+  **Implemented:**
+  - community.shopify.com (Discourse) answers with its own Markdown: every post verbatim with its author and absolute date, plus a template around it: a topic metadata paragraph (URL, category, tags, created, post count, page), an AI-generated summary, raw `<div class="post-metadata">` wrappers around each author line, and an avatar image in each. The HTML path keeps only the last post, and with a content rule the extractor shuffles and flattens the posts, so the served Markdown is kept
+  - engine: two generic rule fields for served Markdown. `removeRanges` cuts one run of blocks before a marker block (here the metadata and summary above the first post); `unwrap` cuts a pair of wrapper HTML blocks, keeps what is between them, and can cut the images there. Code, lists, quotes and post text never match; a page with no match comes out byte for byte as sent. See `docs/design.md`
+  - a `community.shopify.com` rule for `/t/*/*/` with `exactPath`: the title H1, then each post's author and date lines and its body, `---` between posts. Post images and image links stay
+  - the check URLs return 15,767 and 2,930 chars (was 19,400 and 4,582)
+  - not covered: single-post URLs (`/t/<slug>/<id>/<n>`, one post and a "View the full topic" footer) keep the full template; posts past the first served page of long threads; other Discourse hosts such as community.shopify.dev have no rule
 
 - [ ] SIT-037 Return clean valid Markdown for G2 documentation pages		#extraction
   G2 documentation pages (`documentation.g2.com/docs/<slug>`) return only the article as clean valid Markdown.

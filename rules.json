@@ -195,6 +195,17 @@
         "# Changelog",
         "# API"
       ]
+    },
+    {
+      "host": "community.shopify.com",
+      "path": "/t/*/*/",
+      "exactPath": true,
+      "removeRanges": [
+        { "from": "**URL:** ", "to": "<div class=\"post-metadata\">" }
+      ],
+      "unwrap": [
+        { "open": "<div class=\"post-metadata\">", "close": "</div>", "removeImages": true }
+      ]
     }
   ]
 }
