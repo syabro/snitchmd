@@ -366,12 +366,19 @@ network fetching.
   - the check URLs return 15,767 and 2,930 chars (was 19,400 and 4,582)
   - not covered: single-post URLs (`/t/<slug>/<id>/<n>`, one post and a "View the full topic" footer) keep the full template; posts past the first served page of long threads; other Discourse hosts such as community.shopify.dev have no rule
 
-- [ ] SIT-037 Return clean valid Markdown for G2 documentation pages		#extraction
+- [x] SIT-037 Return clean valid Markdown for G2 documentation pages		#extraction
   G2 documentation pages (`documentation.g2.com/docs/<slug>`) return only the article as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://documentation.g2.com/docs/buyer-intent-data-reference`
   - `https://documentation.g2.com/`
+
+  **Implemented:**
+  - documentation.g2.com (Document360) answers the request for Markdown with its own Markdown labelled `text/plain`. snitchmd took only `text/markdown` as served Markdown, so the whole page came back inside one code block. The served Markdown is kept: the HTML path loses inline code in tables, adds Prev/Next links and on the root drops the recent-articles list
+  - engine: a generic rule field `plainMarkdown` makes a `text/plain` answer to the request for Markdown count as served Markdown for matching pages; without it, or with a DOM option, `text/plain` stays plain text as before. See `docs/design.md`. The result kept for the CLI and the cache now keeps the first line's indentation of served Markdown
+  - two `documentation.g2.com` rules with `plainMarkdown` and `removeRanges`: every page loses the YAML frontmatter and the llms.txt pointer above its H1; the site root (`exactPath`) also loses the tile grid, whose Markdown was malformed (icons with expiring signed URLs, `### ` inside link text, two tiles as an indented code block). A page without frontmatter or without an H1 stays as sent
+  - the check URLs return 7,738 and 556 chars (was 8,045 and 3,675 inside a code block)
+  - not covered: the root no longer lists its six section links (Get started with G2, G2 + integrations, Track Your Prospects, Marketing content, G2 Scoring, Reviewer Help Center). Images inside articles keep Document360's signed URLs, which expire after 15 minutes. Other Document360 sites have no rule. The consulting call-to-action paragraph inside articles is the article's own text and stays
 
 - [ ] SIT-038 Return clean valid Markdown for shopify.dev API reference pages		#extraction
   shopify.dev API reference pages (`shopify.dev/docs/api/...`) return only the reference article as clean valid Markdown.

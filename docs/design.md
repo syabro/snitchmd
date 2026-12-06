@@ -111,7 +111,7 @@ Reddit renders its ads. The cache key includes a digest of the rules file, so a 
 invalidates cached results.
 
 Rule fields: `host`, `path`, `exactPath`, `waitFor` (`selector`, `minCount`), `content`, `remove`,
-`stylesheets`, `pageType`, `removeSections`, `removeRanges` and `unwrap`. `path` matches by prefix: `/r/*/` also matches
+`stylesheets`, `pageType`, `removeSections`, `removeRanges`, `unwrap` and `plainMarkdown`. `path` matches by prefix: `/r/*/` also matches
 `/r/x/comments/…`. `exactPath: true` makes the path match only with exactly the pattern's segments,
 so `/*/*/` matches `/author/actor` and not `/author/actor/api`. `removeSections` lists ATX heading
 lines (`## Title`); from Markdown the server sent itself it cuts each section from that heading to
@@ -128,6 +128,11 @@ thread it takes the metadata paragraph and the generated summary above the first
 entry `{open, close, removeImages}` cuts each HTML block that is exactly `open` and the next block
 that is exactly `close`, keeps what is between them, and with `removeImages` cuts the images there
 (post avatars; `--include-images` does not bring them back). They run after `removeSections`.
+`plainMarkdown: true` makes a `text/plain` answer to the request for Markdown count as Markdown
+the server sent, so the fields above apply to it. Document360 sites label the Markdown they
+negotiate `text/plain`; without the field such text reaches the extractor as one `<pre>` and comes
+back as a single code block. Only a matching rule turns this on: other `text/plain` pages, and any
+page fetched with a DOM option, stay plain text.
 `fetch` does not load external stylesheets, so text that the site's
 CSS shows with its line breaks (`white-space: pre-line`) reaches the extractor as one line.
 `stylesheets: true` loads them for the matching pages; `--load-resources` on the command line wins
@@ -187,10 +192,11 @@ Bloomberg (PerimeterX) blocked intermittently regardless of client.
 - `fetch --json` reports `bot_challenge` (`cloudflare`, `aws_waf`, `vercel`) and `page_status`
   (JS errors, skipped resources, missing APIs).
 - In its default mode (extracting Markdown without scripts, selectors, injected code, or a matching
-  site rule other than one with only `removeSections`, `removeRanges` and `unwrap`), `snitchmd URL` requests Markdown directly
+  site rule other than one with only `removeSections`, `removeRanges`, `unwrap` and `plainMarkdown`), `snitchmd URL` requests Markdown directly
   (`Accept: text/markdown`). If the server returns Markdown (such as cloudflare.com), snitchmd
   passes it through as is, minus the sections and blocks a matching rule's `removeSections`,
-  `removeRanges` and `unwrap` name.
+  `removeRanges` and `unwrap` name. A `text/plain` answer counts as Markdown only with a matching
+  rule's `plainMarkdown`.
 - No `window.chrome`, plugins, WebGL, service workers, `navigator.getBattery`, `getUserMedia`.
 
 ## Alternatives

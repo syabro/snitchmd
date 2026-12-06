@@ -1,0 +1,306 @@
+diff --git a/src/browser/markdown.zig b/src/browser/markdown.zig
+index 5558504..3ea240c 100644
+--- a/src/browser/markdown.zig
++++ b/src/browser/markdown.zig
+@@ -645,15 +645,20 @@ const Context = struct {
+ 
+ /// A text/markdown response is loaded as a text document, its body a single
+ /// `<pre>`. Converting that would fence the whole file, so the document's
+-/// text, which is the markdown the server sent, is written as-is.
+-pub fn markdownSource(node: *Node) ?*Node {
++/// text, which is the markdown the server sent, is written as-is. With `plain`
++/// (a site rule's `plainMarkdown`) a text/plain document counts too.
++pub fn markdownSource(node: *Node, plain: bool) ?*Node {
+     const doc = node.is(Document) orelse return null;
+-    if (!std.mem.eql(u8, doc.getContentType(), "text/markdown")) return null;
++    if (!isServedMarkdown(doc.getContentType(), plain)) return null;
+     const root = doc.getDocumentElement() orelse return null;
+     return root.asNode();
+ }
+ 
+-fn writeSource(source: *Node, max_bytes: ?u32, writer: *std.Io.Writer) !void {
++pub fn isServedMarkdown(content_type: []const u8, plain: bool) bool {
++    return std.mem.eql(u8, content_type, "text/markdown") or (plain and std.mem.eql(u8, content_type, "text/plain"));
++}
++
++pub fn writeSource(source: *Node, max_bytes: ?u32, writer: *std.Io.Writer) !void {
+     var lw = LimitedWriter.init(writer, max_bytes);
+     source.getTextContent(&lw.writer) catch |err| {
+         if (!lw.truncated) return err;
+@@ -712,7 +717,7 @@ pub fn dumpAlternate(frame: *Frame, max_bytes: ?u32, writer: *std.Io.Writer) !vo
+ 
+ pub fn dump(state: RenderTree.State, opts: Opts, writer: *std.Io.Writer, frame: *Frame) !void {
+     const node = state.root;
+-    if (markdownSource(node)) |source| {
++    if (markdownSource(node, false)) |source| {
+         return writeSource(source, opts.max_bytes, writer);
+     }
+     if (opts.max_bytes) |limit| {
+diff --git a/src/browser/trafilatura.zig b/src/browser/trafilatura.zig
+index cf84bbd..6d0699f 100644
+--- a/src/browser/trafilatura.zig
++++ b/src/browser/trafilatura.zig
+@@ -22,6 +22,8 @@ pub const Opts = struct {
+     /// Template blocks cut from Markdown the server sent (`sections.rs`).
+     remove_ranges: []const site_rules.BlockRange = &.{},
+     unwrap: []const site_rules.Wrapper = &.{},
++    /// A text/plain answer to the request for Markdown is that Markdown.
++    plain_markdown: bool = false,
+     /// snitchmd: filled for the cache, the stderr summary and `--json`.
+     result: ?*Result = null,
+ };
+@@ -46,14 +48,14 @@ pub const Result = struct {
+ /// Writes the page's main content as Markdown extracted by rs-trafilatura.
+ pub fn render(allocator: std.mem.Allocator, state: RenderTree.State, opts: dump.Opts, extract: Opts, writer: *std.Io.Writer, frame: *Frame) !void {
+     // The server sent Markdown itself: nothing to extract.
+-    if (markdown.markdownSource(state.root) != null) {
++    if (markdown.markdownSource(state.root, extract.plain_markdown)) |source| {
+         const cuts = extract.remove_sections.len + extract.remove_ranges.len + extract.unwrap.len;
+         if (extract.result == null and cuts == 0) {
+-            return markdown.dump(state, .{ .max_bytes = opts.max_bytes }, writer, frame);
++            return markdown.writeSource(source, opts.max_bytes, writer);
+         }
+         var served: std.Io.Writer.Allocating = .init(allocator);
+         defer served.deinit();
+-        try markdown.dump(state, .{}, &served.writer, frame);
++        try markdown.writeSource(source, null, &served.writer);
+         const cut = try removeSections(allocator, served.written(), extract.remove_sections);
+         defer trafilatura_bytes_free(cut);
+         const without_sections = cut.slice() orelse served.written();
+diff --git a/src/lightpanda.zig b/src/lightpanda.zig
+index 1fa8d87..eb07b7e 100644
+--- a/src/lightpanda.zig
++++ b/src/lightpanda.zig
+@@ -202,11 +202,12 @@ pub const RuleOpts = struct {
+     remove: []const [:0]const u8 = &.{},
+     stylesheets: bool = false,
+     page_type: ?trafilatura.PageType = null,
+-    /// These three act on Markdown the server sent, so `any` leaves them out:
+-    /// they must not turn the request for Markdown off.
++    /// These act on Markdown the server sent, so `any` leaves them out: they
++    /// must not turn the request for Markdown off.
+     remove_sections: []const []const u8 = &.{},
+     remove_ranges: []const site_rules.BlockRange = &.{},
+     unwrap: []const site_rules.Wrapper = &.{},
++    plain_markdown: bool = false,
+ 
+     fn any(self: RuleOpts) bool {
+         return self.wait_for != null or self.content != null or self.remove.len > 0 or
+@@ -227,6 +228,7 @@ pub fn applySiteRule(opts: *FetchOpts, rule: *const site_rules.Rule) void {
+     opts.rule.remove_sections = rule.removeSections;
+     opts.rule.remove_ranges = rule.removeRanges;
+     opts.rule.unwrap = rule.unwrap;
++    opts.rule.plain_markdown = rule.plainMarkdown;
+ }
+ 
+ /// snitchmd: the sub-resources a session loads, with stylesheets added when
+@@ -255,6 +257,12 @@ fn acceptsMarkdown(opts: FetchOpts) bool {
+         opts.script == null and opts.inject_script.items.len == 0 and !opts.rule.any();
+ }
+ 
++/// snitchmd: a matching rule's `plainMarkdown` counts only when Markdown was
++/// asked for; with a DOM option a `text/plain` answer stays plain text.
++fn plainMarkdown(opts: FetchOpts) bool {
++    return opts.rule.plain_markdown and acceptsMarkdown(opts);
++}
++
+ const markdown_accept = "Accept: text/markdown,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7";
+ 
+ /// `.load`, not `.done`: pages with constant background activity never go
+@@ -438,7 +446,7 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+         if (err.* == null) {
+             err.* = frame._last_navigate_error;
+         }
+-        if (acceptsMarkdown(opts) and std.mem.eql(u8, frame.document.getContentType(), "text/markdown")) {
++        if (markdown.isServedMarkdown(frame.document.getContentType(), plainMarkdown(opts)) and acceptsMarkdown(opts)) {
+             log.info(.app, "markdown served", .{ .url = frame.url });
+         }
+         if (err.* == null) {
+@@ -723,6 +731,7 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
+             extract.remove_sections = opts.rule.remove_sections;
+             extract.remove_ranges = opts.rule.remove_ranges;
+             extract.unwrap = opts.rule.unwrap;
++            extract.plain_markdown = plainMarkdown(opts);
+             try trafilatura.render(arena.allocator(), state, opts.dump, extract, writer, frame);
+         },
+         .markdown_full => try markdown.dump(state, .{ .max_bytes = opts.dump.max_bytes }, writer, frame),
+@@ -1290,6 +1299,103 @@ test "fetch: the shipped shopify community rule keeps each post and cuts the thr
+     try testing.expectString(plain.written(), aw.written());
+ }
+ 
++test "fetch: the shipped g2 documentation rules take its text/plain answer as served Markdown" {
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    const rules = try site_rules.parse(testing.arena_allocator, bytes);
++    var article_opts: FetchOpts = .{ .dump = .{}, .dump_mode = .markdown };
++    applySiteRule(&article_opts, site_rules.match(rules, "https://documentation.g2.com/docs/lighthouse-lamp-reference").?);
++    var home_opts: FetchOpts = .{ .dump = .{}, .dump_mode = .markdown };
++    applySiteRule(&home_opts, site_rules.match(rules, "https://documentation.g2.com/").?);
++    try testing.expect(acceptsMarkdown(article_opts));
++    try testing.expect(acceptsMarkdown(home_opts));
++
++    const session = testing.test_session;
++    defer session.closeAllPages();
++    const base = "http://127.0.0.1:9582/markdown-plain/";
++    const article = try session.createPage();
++    try article.navigate(base ++ "article", navigateOpts(article_opts));
++    const home = try session.createPage();
++    try home.navigate(base ++ "home", navigateOpts(home_opts));
++    const bare = try session.createPage();
++    try bare.navigate(base ++ "bare", navigateOpts(article_opts));
++    const untitled = try session.createPage();
++    try untitled.navigate(base ++ "untitled", navigateOpts(article_opts));
++    var runner = session.runner(.{});
++    try runner.waitForAll(2000, .{ .until = .load });
++
++    // The frontmatter and the llms.txt pointer go; from the H1 on the article
++    // is byte for byte as sent, its own `---` included.
++    const source = @embedFile("browser/tests/snitchmd/document360_article.md");
++    const expected = source[std.mem.indexOf(u8, source, "# Lighthouse lamp reference").?..];
++    try testing.expect(std.mem.indexOf(u8, expected, "\n---\n") != null);
++
++    var result: trafilatura.Result = .{ .allocator = testing.arena_allocator };
++    var with_result = article_opts;
++    with_result.extract.result = &result;
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, with_result, article.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++    try testing.expectString(expected[0 .. expected.len - 1], result.markdown);
++    try testing.expectEqual(null, result.quality);
++
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, article_opts, article.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++
++    // The cut comes before --dump-max-bytes.
++    var limited = article_opts;
++    limited.dump.max_bytes = 40;
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, limited, article.frame().?, false, &aw.writer);
++    try testing.expectString(expected[0..40] ++ LimitedWriter.truncation_marker, aw.written());
++
++    // The site root also loses the tile grid before the recent articles.
++    const home_expected =
++        \\# Harbour
++        \\
++        \\## Harbour Documentation
++        \\
++        \\Guides for keepers of the harbour light.
++        \\
++        \\
++        \\### Recently Created Articles
++        \\
++        \\- [Night watch rota](/docs/night-watch-rota)
++        \\- [Cleaning the lens](/docs/cleaning-the-lens)
++        \\
++    ;
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, home_opts, home.frame().?, false, &aw.writer);
++    try testing.expectString(home_expected, aw.written());
++
++    // No frontmatter, or no H1: the text stays byte for byte as sent.
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, article_opts, bare.frame().?, false, &aw.writer);
++    try testing.expectString(@embedFile("browser/tests/snitchmd/document360_bare.md"), aw.written());
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, article_opts, untitled.frame().?, false, &aw.writer);
++    try testing.expectString(@embedFile("browser/tests/snitchmd/document360_untitled.md"), aw.written());
++
++    // Without the rule's plainMarkdown, or with a DOM option, a text/plain
++    // answer stays plain text for the extractor, as on every other site.
++    var no_rule: FetchOpts = .{ .dump = .{}, .dump_mode = .markdown };
++    no_rule.rule.remove_ranges = article_opts.rule.remove_ranges;
++    var dom_option = article_opts;
++    dom_option.wait_selector = "body";
++    for ([_]FetchOpts{ no_rule, dom_option }) |opts| {
++        var other: trafilatura.Result = .{ .allocator = testing.arena_allocator };
++        var other_opts = opts;
++        other_opts.extract.result = &other;
++        aw.clearRetainingCapacity();
++        try dumpContent(testing.test_app, .markdown, other_opts, article.frame().?, false, &aw.writer);
++        try testing.expect(std.mem.startsWith(u8, aw.written(), "```"));
++        try testing.expect(other.quality != null);
++    }
++}
++
+ test "fetch: waitOutChallenge waits for a challenge page to pass" {
+     const session = testing.test_session;
+     defer session.closeAllPages();
+diff --git a/src/site_rules.zig b/src/site_rules.zig
+index fecc74f..b9de1c7 100644
+--- a/src/site_rules.zig
++++ b/src/site_rules.zig
+@@ -58,6 +58,10 @@ pub const Rule = struct {
+     /// wrappers around each part of it.
+     removeRanges: []const BlockRange = &.{},
+     unwrap: []const Wrapper = &.{},
++    /// A `text/plain` answer to the request for Markdown is taken as Markdown
++    /// the server sent: some servers label the Markdown they negotiate that way.
++    /// Keeps the request for Markdown too.
++    plainMarkdown: bool = false,
+     /// The path must have exactly the pattern's segments, not just start with them.
+     exactPath: bool = false,
+ };
+@@ -564,6 +568,20 @@ test "site_rules: the shipped rules.json parses and keeps specific rules first"
+     const app = match(rules, "https://apps.shopify.com/judgeme").?;
+     try testing.expectEqual(0, app.removeRanges.len + app.unwrap.len);
+     try testing.expect(app.remove.len > 0);
++
++    // G2 documentation (Document360): its text/plain answer is Markdown; every
++    // page loses the frontmatter, the root also its tile grid. No DOM field.
++    const root = match(rules, "https://documentation.g2.com/").?;
++    try testing.expect(root.plainMarkdown);
++    try testing.expectEqual(2, root.removeRanges.len);
++    for ([_][:0]const u8{ "https://documentation.g2.com/docs/buyer-intent-data-reference", "https://documentation.g2.com/help" }) |url| {
++        const doc = match(rules, url).?;
++        try testing.expect(doc.plainMarkdown);
++        try testing.expectEqual(1, doc.removeRanges.len);
++        try testing.expectEqual(null, doc.content);
++        try testing.expectEqual(0, doc.remove.len + doc.unwrap.len + doc.removeSections.len);
++    }
++    try testing.expect(!app.plainMarkdown and !thread.plainMarkdown and !actor.plainMarkdown);
+ }
+ 
+ test "site_rules: own rules win over downloaded ones and change the digest" {
+diff --git a/src/test_routes.zig b/src/test_routes.zig
+index 166f0c8..e6a2bb3 100644
+--- a/src/test_routes.zig
++++ b/src/test_routes.zig
+@@ -446,6 +446,35 @@ pub fn handle(req: *std.http.Server.Request) !void {
+         });
+     }
+ 
++    // snitchmd: docs pages that answer like Document360, their own Markdown
++    // labelled text/plain when asked.
++    const plain_docs = [_]struct { []const u8, []const u8 }{
++        .{ "/markdown-plain/article", @embedFile("browser/tests/snitchmd/document360_article.md") },
++        .{ "/markdown-plain/home", @embedFile("browser/tests/snitchmd/document360_home.md") },
++        .{ "/markdown-plain/bare", @embedFile("browser/tests/snitchmd/document360_bare.md") },
++        .{ "/markdown-plain/untitled", @embedFile("browser/tests/snitchmd/document360_untitled.md") },
++    };
++    for (plain_docs) |doc| {
++        if (!std.mem.eql(u8, path, doc[0])) continue;
++        var it = req.iterateHeaders();
++        while (it.next()) |header| {
++            if (!std.ascii.eqlIgnoreCase(header.name, "accept")) continue;
++            if (std.mem.indexOf(u8, header.value, "text/markdown") == null) break;
++            return req.respond(doc[1], .{
++                .extra_headers = &.{
++                    .{ .name = "Content-Type", .value = "text/plain; charset=utf-8" },
++                    .{ .name = "Vary", .value = "Accept, Accept-Encoding" },
++                },
++            });
++        }
++        return req.respond("<!DOCTYPE html><h1>Lighthouse lamp reference</h1><p>Each lamp field the keeper's log records, sent as HTML.</p>", .{
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++                .{ .name = "Vary", .value = "Accept, Accept-Encoding" },
++            },
++        });
++    }
++
+     if (std.mem.eql(u8, path, "/redirect-target")) {
+         return req.respond("<!DOCTYPE html><title>landed</title>", .{
+             .extra_headers = &.{

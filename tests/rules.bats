@@ -173,6 +173,32 @@ fetch_with_rules() {
   done
 }
 
+@test "g2 documentation article returns the article as clean Markdown" {
+  fetch_with_rules "https://documentation.g2.com/docs/buyer-intent-data-reference"
+  [[ "$stderr" == *"quality=null"* ]]
+  [[ "$output" == $'# Buyer Intent data reference\n\nBuyer Intent data gives insight into software-buyer activity'* ]]
+  tables="$(grep -c '^| --- |' <<<"$output" || true)"
+  [ "$tables" -ge 7 ]
+  [[ "$output" == *'| `signal_type` |'* ]]
+  for chrome in '```' "title: " "Documentation Index" "llms.txt"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
+}
+
+@test "g2 documentation home returns the intro and recent articles as clean Markdown" {
+  fetch_with_rules "https://documentation.g2.com/"
+  [[ "$stderr" == *"quality=null"* ]]
+  [[ "$output" == $'# G2\n\n## G2 Documentation\n\nGuides for building your G2 presence'* ]]
+  [[ "$output" == *$'\n### Recently Created Articles\n\n- ['* ]]
+  recent="$(grep -c '^- \[[^]]*\](/docs/[^)]*)$' <<<"$output" || true)"
+  [ "$recent" -ge 3 ]
+  indented="$(grep -c '^    ' <<<"$output" || true)"
+  [ "$indented" -eq 0 ]
+  for chrome in '```' "title: " "Documentation Index" "llms.txt" "[![" "cdn.document360.io"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]

@@ -206,6 +206,24 @@
       "unwrap": [
         { "open": "<div class=\"post-metadata\">", "close": "</div>", "removeImages": true }
       ]
+    },
+    {
+      "host": "documentation.g2.com",
+      "path": "/",
+      "exactPath": true,
+      "plainMarkdown": true,
+      "removeRanges": [
+        { "from": "---", "to": "# " },
+        { "from": "[![](", "to": "### Recently Created Articles" }
+      ]
+    },
+    {
+      "host": "documentation.g2.com",
+      "path": "/",
+      "plainMarkdown": true,
+      "removeRanges": [
+        { "from": "---", "to": "# " }
+      ]
     }
   ]
 }
