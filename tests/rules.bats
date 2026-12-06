@@ -47,6 +47,17 @@ fetch_with_rules() {
   done
 }
 
+@test "shopify app listing returns only the listing as clean Markdown" {
+  fetch_with_rules "https://apps.shopify.com/pricemole"
+  [[ "$output" == $'# PriceMole: Competitor Tracking\n\nPricing\n\n'* ]]
+  for part in $'\n\nRating\n\n' $'\n\nDeveloper\n\n' $'\n\n## Pricing\n\n' $'\n\n## Reviews (' $'\n\n## Support\n\n' $'\n\nLaunched\n\n'; do
+    [[ "$output" == *"$part"* ]]
+  done
+  for chrome in "Featured images gallery" "... more" "feature_handles" "More apps like this" "Want to add an app" "[Install]"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]

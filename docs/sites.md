@@ -249,13 +249,20 @@ network fetching.
   - the check URL returns 2,343 chars: the title as H1, flair, the post, and each comment's author followed by its text; the LGOLED post from SIT-025 returns 23 comments with authors, the feed rule still loads more than 10 posts
   - not covered: `final_url` in `--json` keeps Reddit's JS-challenge query; replies are flat, without timestamps; lazily loaded comments are missing
 
-- [ ] SIT-029 Return clean valid Markdown for Shopify App Store listings		#extraction
+- [x] SIT-029 Return clean valid Markdown for Shopify App Store listings		#extraction
   Shopify App Store app pages (`apps.shopify.com/<app>`) return only the app listing as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://apps.shopify.com/pricemole`
   - `https://apps.shopify.com/supermetrics`
   - `https://apps.shopify.com/1-click-bundle-builder`
+
+  **Implemented:**
+  - the app name, the pricing, rating and developer summary, the reviews summary and the support text were missing: rs-trafilatura's `NAVIGATION_CLASS` pattern `top[-_]?nav` matches the Tailwind class `lg:tw-top-navOffset--desktop` on their columns and drops them as navigation. Workaround: the HTML given to the extractor leaves out class tokens with a variant prefix (containing `:`); `--dump html` is unchanged. The proper fix belongs upstream
+  - an `apps.shopify.com` rule drops the screenshot gallery, the truncated copy of the description, the Install button, the feature-tag lists under Categories (the category link stays), star digits, similar apps and the signup CTA
+  - a heading inside a list item no longer ends the item, and a code block in a list item stays in it. This applies to every page extracted from HTML
+  - the check URLs return 4,932, 3,732 and 3,514 chars: the app name as H1, the summary, the description once, pricing plans, reviews with replies, support, developer and launch date. Reviews pages (`/<app>/reviews`) are not targeted and come out unchanged by the rule
+  - not covered: review and reply texts that the page's script cuts with ` ...` until "Show more" is clicked; per-review star ratings
 
 - [ ] SIT-030 Return clean valid Markdown for Datarade data product pages		#extraction
   Datarade product pages (`datarade.ai/data-products/<slug>`) return only the data product as clean valid Markdown.

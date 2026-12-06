@@ -26,10 +26,12 @@ higher.
    sites hit.
 4. **Extraction: rs-trafilatura.** The rendered DOM passes to rs-trafilatura, which picks the main
    content and a quality score (0–1). Text that CSS shows with its line breaks (`white-space:
-   pre-wrap` and similar) reaches it with `<br>`. A patched copy of quick_html2md
+   pre-wrap` and similar) reaches it with `<br>`. Class tokens with a variant prefix (containing
+   `:`, such as `lg:tw-top-navOffset--desktop`) are left out of its input: its `NAVIGATION_CLASS`
+   pattern `top[-_]?nav` matches them and drops the content as navigation. A patched copy of quick_html2md
    (`src/rust/html2md` in the Lightpanda tree) turns that content into Markdown: blocks start on
-   their own line, `<br>` is a hard break, other whitespace collapses as HTML shows it, and links
-   without text are left out.
+   their own line, `<br>` is a hard break, other whitespace collapses as HTML shows it, links
+   without text are left out, and headings and code blocks inside a list item stay in it.
 5. **Wrapper (`src/snitchmd.zig`):** handles the result cache, stderr summary, `--json`, and exit
    codes. Results with quality < 0.5 are not cached.
 

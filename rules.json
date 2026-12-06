@@ -83,6 +83,20 @@
       "host": "washingtonpost.com",
       "path": "/",
       "remove": ["ul[data-link-group=\"top_nav\"]"]
+    },
+    {
+      "host": "apps.shopify.com",
+      "path": "/*",
+      "remove": [
+        ".gallery-component",
+        "[data-truncate-app-details]",
+        "#adp-hero [aria-hidden=\"true\"]",
+        "#analytics-viewItem",
+        "#adp-details-section [data-accordion-target=\"wrapper\"]:has(a[href*=\"/categories/\"]) > div:not(:first-child)",
+        "#adp-reviews [aria-hidden=\"true\"]",
+        "#adp-similar-apps",
+        "main > div:last-child:has(a[href^=\"https://admin.shopify.com/signup\"])"
+      ]
     }
   ]
 }

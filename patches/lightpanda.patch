@@ -466,10 +466,10 @@ index 499080de96e310c0c27791a071143f5923802b74..90a1ee21309dd9e4a007118ef1881630
      const frame = try testing.createFrame();
      defer testing.test_session.closeAllPages();
 diff --git a/src/browser/dump.zig b/src/browser/dump.zig
-index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3292a630b 100644
+index 4ca66901716eee25dad35bf5ab785907cebf26dc..217f9f1db3aa308098b95256df83bdabbe60229d 100644
 --- a/src/browser/dump.zig
 +++ b/src/browser/dump.zig
-@@ -39,6 +39,10 @@ pub const Opts = struct {
+@@ -39,6 +39,15 @@ pub const Opts = struct {
      // Nodes to remove (clutter remove, from RenderTree.resolve)
      pruned: ?*const RenderTree.PruneSet = null,
  
@@ -477,10 +477,15 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
 +    /// pre-wrap and the like) as <br>, for converters that read HTML without CSS.
 +    newlines_as_br: bool = false,
 +
++    /// snitchmd: leave out class tokens with a variant prefix (`lg:tw-top-navOffset`).
++    /// They are utility-framework styling, never a page region, but rs-trafilatura's
++    /// NAVIGATION_CLASS (`top[-_]?nav`) reads them as navigation and drops content.
++    drop_variant_classes: bool = false,
++
      pub const Strip = packed struct(u6) {
          js: bool = false,
          ui: bool = false,
-@@ -120,7 +124,7 @@ pub fn deep(node: *Node, opts: Opts, writer: *std.Io.Writer, frame: *Frame) Erro
+@@ -120,7 +129,7 @@ pub fn deep(node: *Node, opts: Opts, writer: *std.Io.Writer, frame: *Frame) Erro
  fn _deep(node: *Node, opts: Opts, writer: *std.Io.Writer, frame: *Frame) Error!void {
      var walk: Walk = .init(opts, writer, frame);
      defer walk.deinit();
@@ -489,7 +494,7 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
      return walk.run();
  }
  
-@@ -149,7 +153,7 @@ const Walk = struct {
+@@ -149,7 +158,7 @@ const Walk = struct {
  
      const Rest = union(enum) {
          siblings: ?*Node,
@@ -498,7 +503,7 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
          assigned: []const *Node,
          // An iframe's content document (opts.with_frames)
          document: ?*Node.Document,
-@@ -174,13 +178,13 @@ const Walk = struct {
+@@ -174,13 +183,13 @@ const Walk = struct {
              switch (top.rest) {
                  .siblings => |*cursor| if (cursor.*) |n| {
                      cursor.* = n.nextSibling();
@@ -514,7 +519,7 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
                      continue;
                  },
                  .document => |*doc| if (doc.*) |d| {
-@@ -239,7 +243,7 @@ const Walk = struct {
+@@ -239,7 +248,7 @@ const Walk = struct {
          try self.open("template", .{ .siblings = shadow.asNode().firstChild() });
      }
  
@@ -523,7 +528,7 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
          const opts = self.opts;
          const writer = self.writer;
          const frame = self.frame;
-@@ -261,8 +265,13 @@ const Walk = struct {
+@@ -261,8 +270,13 @@ const Walk = struct {
                      try writer.writeAll(cd.getData().str());
                      try writer.writeAll("?>");
                  } else {
@@ -538,7 +543,7 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
                      } else {
                          try writer.writeAll(cd.getData().str());
                      }
-@@ -274,17 +283,6 @@ const Walk = struct {
+@@ -274,19 +288,12 @@ const Walk = struct {
                      return;
                  }
  
@@ -551,12 +556,18 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
 -                        // Skip - will be rendered by the Slot if it's the active container
 -                        return;
 -                    }
--                }
--
-                 try el.format(writer);
++                if (opts.drop_variant_classes) {
++                    try writeStartTagWithoutVariantClasses(el, writer);
++                } else {
++                    try el.format(writer);
+                 }
  
+-                try el.format(writer);
+-
                  if (opts.shadow == .rendered) {
-@@ -634,6 +632,34 @@ fn shouldEscapeText(node_: ?*Node) bool {
+                     if (el.is(Slot)) |slot| {
+                         const assigned = slot.assignedNodes(null, frame) catch &.{};
+@@ -634,6 +641,62 @@ fn shouldEscapeText(node_: ?*Node) bool {
      }
      return true;
  }
@@ -579,6 +590,34 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
 +    return frame._style_manager.whiteSpace(parent).newlines;
 +}
 +
++/// snitchmd: `Element.format` with the class tokens that contain `:` left out;
++/// a class attribute left without tokens is not written.
++fn writeStartTagWithoutVariantClasses(el: *Node.Element, writer: *std.Io.Writer) !void {
++    try writer.writeByte('<');
++    try writer.writeAll(el.getTagNameDump());
++    for (el._attributes.entries()) |*attr| {
++        if (!std.mem.eql(u8, attr.name(), "class")) {
++            try writer.print(" {f}", .{attr});
++            continue;
++        }
++        var written = false;
++        var tokens = std.mem.tokenizeAny(u8, attr.value(), " \t\n\r\x0c");
++        while (tokens.next()) |token| {
++            if (std.mem.indexOfScalar(u8, token, ':') != null) continue;
++            try writer.writeAll(if (written) " " else " class=\"");
++            written = true;
++            var parts = std.mem.splitScalar(u8, token, '"');
++            try writeEscapedText(parts.first(), writer);
++            while (parts.next()) |part| {
++                try writer.writeAll("&quot;");
++                try writeEscapedText(part, writer);
++            }
++        }
++        if (written) try writer.writeByte('"');
++    }
++    try writer.writeByte('>');
++}
++
 +fn writeEscapedLines(text: []const u8, writer: *std.Io.Writer) !void {
 +    var lines = std.mem.splitScalar(u8, text, '\n');
 +    try writeEscapedText(lines.first(), writer);
@@ -591,7 +630,7 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
  fn writeEscapedText(text: []const u8, writer: *std.Io.Writer) !void {
      // Fast path: if no special characters, write directly
      const first_special = std.mem.findAnyPos(u8, text, 0, &.{ '&', '<', '>', 194 }) orelse {
-@@ -788,6 +814,36 @@ test "dump: strip.invisible removes author display:none elements" {
+@@ -788,6 +851,54 @@ test "dump: strip.invisible removes author display:none elements" {
      );
  }
  
@@ -625,10 +664,28 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3
 +    , aw.written());
 +}
 +
++test "dump: drop_variant_classes leaves out class tokens with a variant prefix" {
++    const frame = try testing.createFrame();
++    defer testing.test_session.closeAllPages();
++
++    const doc = frame.window._document;
++    const div = try doc.createElement("div", null, frame);
++    try Frame.parse.htmlAsChildren(frame, div.asNode(),
++        \\<div class="tw-col-span-full lg:tw-sticky lg:tw-top-navOffset--desktop" id="a">x</div><p class="md:tw-hidden">y</p><nav class="top-nav">z</nav><span class="a&amp;b &quot;q&quot;" title="lg:x">w</span>
++    );
++
++    var aw: std.Io.Writer.Allocating = .init(testing.allocator);
++    defer aw.deinit();
++    try deep(div.asNode(), .{ .drop_variant_classes = true }, &aw.writer, frame);
++    try testing.expectString(
++        \\<div><div class="tw-col-span-full" id="a">x</div><p>y</p><nav class="top-nav">z</nav><span class="a&amp;b &quot;q&quot;" title="lg:x">w</span></div>
++    , aw.written());
++}
++
  test "dump: strip.invisible removes templates and their content" {
      const frame = try testing.createFrame();
      defer testing.test_session.closeAllPages();
-@@ -912,6 +968,50 @@ test "dump: shadow modes" {
+@@ -912,6 +1023,50 @@ test "dump: shadow modes" {
      , aw.written());
  }
  
@@ -980,6 +1037,80 @@ index 0000000000000000000000000000000000000000..0119f9cffb4aab1a3c667157b5a2b16d
 +  <footer>Reddit, Inc. © 2026</footer>
 +</body>
 +</html>
+diff --git a/src/browser/tests/snitchmd/shopify_app.html b/src/browser/tests/snitchmd/shopify_app.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..a9015c17cb6972ead0597499a12a3c387243a912
+--- /dev/null
++++ b/src/browser/tests/snitchmd/shopify_app.html
+@@ -0,0 +1,68 @@
++<!DOCTYPE html>
++<html>
++<head><title>PriceMole: Competitor Tracking - Competitor Price Monitoring</title></head>
++<body>
++<header id="AppStoreNavbar"><nav><a href="/">Shopify App Store</a> <a href="/categories">Browse apps</a></nav></header>
++<main class="tw-grow">
++  <div class="tw-container tw-my-xl md:tw-my-2xl">
++    <div class="tw-grid tw-grid-cols-12">
++      <div class="tw-col-span-full lg:tw-col-span-3 lg:tw-sticky lg:tw-top-navOffset--desktop">
++        <section id="adp-hero">
++          <h1 class="tw-text-heading-lg">PriceMole: Competitor Tracking</h1>
++          <dl>
++            <div><dt>Pricing</dt><dd><div class="tw-hidden sm:tw-block">From $99/month. Free trial available.</div><div class="sm:tw-hidden" aria-hidden="true">Free trial available</div></dd></div>
++            <div><dt>Rating</dt><dd><span>4.9</span> <a href="#adp-reviews">(34)</a></dd></div>
++            <div><dt>Developer</dt><dd><a href="https://apps.shopify.com/partners/pricemole">PriceMole</a></dd></div>
++          </dl>
++          <div class="tw-shrink-0"><div id="analytics-viewItem"><a href="#">Install</a></div></div>
++        </section>
++      </div>
++      <div class="tw-col-span-full lg:tw-col-span-8">
++        <section id="adp-details-section">
++          <div class="gallery-component"><h2 class="tw-sr-only">Featured images gallery</h2><button>+ 4 more</button></div>
++          <div id="app-details">
++            <h2>Track competitors and automate pricing.</h2>
++            <p class="tw-hidden lg:tw-block">Track competitor prices and stock across websites and Google Shopping. Discover matching listings, spot pricing opportunities, and automate repricing with margin and price limits you control.</p>
++            <div class="lg:tw-hidden" data-truncate-app-details=""><span data-truncate-content-copy="">Track competitor prices and stock across websites and Google Shopping.  ...</span><span data-truncate-content-toggle="">more</span></div>
++            <ul><li>Competitor Monitoring: track prices and availability</li><li>Automatic matching of your competition</li></ul>
++          </div>
++          <div data-controller="accordion">
++            <p>Categories</p>
++            <div data-accordion-target="wrapper">
++              <div class="tw-flex"><div><a href="https://apps.shopify.com/categories/pricing-optimization/all?surface_detail=pricemole">Pricing optimization</a></div><button>Show features</button></div>
++              <div class="tw-h-0"><div><p>Pricing management</p><ul><li><a href="https://apps.shopify.com/categories/pricing-optimization/all?feature_handles%5B%5D=cf.pricing_rules">Pricing rules</a></li><li><a href="https://apps.shopify.com/categories/pricing-optimization/all?feature_handles%5B%5D=cf.auto_repricing">Auto-repricing</a></li></ul></div></div>
++            </div>
++            <div data-accordion-target="wrapper">
++              <div><p>Data access</p></div>
++              <div><p>This app needs access to customer names and email addresses to send price alerts.</p></div>
++            </div>
++          </div>
++        </section>
++      </div>
++    </div>
++  </div>
++  <div class="tw-pb-xl">
++    <section id="adp-pricing"><h2>Pricing</h2><p>Starter</p><h3>$99 / month</h3><ul><li>Track 100 Products</li><li>Prices crawled 4x per day</li></ul></section>
++    <section id="adp-reviews">
++      <div class="tw-grid">
++        <div class="tw-col-span-full md:tw-col-span-3 md:tw-sticky md:tw-top-navOffset--desktop">
++          <h2><span>Reviews</span> <span>(34)</span></h2>
++          <div>Overall rating</div><div aria-label="4.9 out of 5 stars">4.9</div>
++          <ul><li><div aria-hidden="true">5</div><span>91% of ratings are 5 stars</span></li></ul>
++        </div>
++        <div class="tw-col-span-full md:tw-col-span-9">
++          <div id="review-1"><div>November 5, 2026</div><p>We tried a few different matching apps, and this one has worked the best, by far. The team is very responsive.</p><div>Luggage Pros</div><div>United States</div></div>
++        </div>
++      </div>
++    </section>
++    <div class="tw-grid">
++      <div class="tw-col-span-full lg:tw-col-span-3 lg:tw-sticky lg:tw-top-navOffset--desktop"><h2>Support</h2><p>App support provided by PriceMole.</p></div>
++      <div class="tw-col-span-full lg:tw-col-span-8"><section id="adp-developer"><p>Launched</p><p>September 8, 2017</p></section></div>
++    </div>
++    <section id="adp-similar-apps"><h2>More apps like this</h2><a href="https://apps.shopify.com/shopify-smart-pricing?surface_detail=pricemole">Shopify Smart Pricing</a><p>Boost profit with AI-driven price tips</p></section>
++  </div>
++  <div class="tw-pt-lg"><div><h2>Want to add an app?</h2><a href="https://admin.shopify.com/signup?signup_page=pricemole">Try Shopify free for 3 days</a></div></div>
++</main>
++<footer><h6>App categories</h6><a href="/categories/sales-channels">Sales channels</a></footer>
++</body>
++</html>
 diff --git a/src/browser/tests/snitchmd/site_rules.html b/src/browser/tests/snitchmd/site_rules.html
 new file mode 100644
 index 0000000000000000000000000000000000000000..2b3e35bbc56e617ab6f125c6e280d76da99dd12c
@@ -1150,10 +1281,10 @@ index 66ee03c93f858a13ca163cd667681fb50ca4aee8..86eda558a5cd93c31b9fe7bfb8d9c104
                  \\{
 diff --git a/src/browser/trafilatura.zig b/src/browser/trafilatura.zig
 new file mode 100644
-index 0000000000000000000000000000000000000000..c0934a00ac9efd474e1943010f4131df0c4c259a
+index 0000000000000000000000000000000000000000..69fa0f83536d406ff49351de467ba0d09f426593
 --- /dev/null
 +++ b/src/browser/trafilatura.zig
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,127 @@
 +// snitchmd: `--dump markdown` serializes the rendered DOM to HTML, then
 +// extracts the main content as Markdown with rs-trafilatura (src/rust/trafilatura).
 +// Lightpanda's own whole-page converter stays as `--dump markdown_full`.
@@ -1204,6 +1335,7 @@ index 0000000000000000000000000000000000000000..c0934a00ac9efd474e1943010f4131df
 +    var html_opts = opts;
 +    html_opts.max_bytes = null;
 +    html_opts.newlines_as_br = true;
++    html_opts.drop_variant_classes = true;
 +
 +    var html: std.Io.Writer.Allocating = .init(allocator);
 +    defer html.deinit();
@@ -1534,7 +1666,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..05f7bdea0d500090afc4af94d8be2249a1a20df5 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..ba9ef42abcbc7c1fae9836ccec7cb04c9c07ce45 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -1816,7 +1948,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..05f7bdea0d500090afc4af94d8be2249
  
      // Injected scripts run against the DOM too.
      var scripts: std.ArrayList([]const u8) = .empty;
-@@ -862,6 +1025,277 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -862,6 +1025,361 @@ test "fetch: a markdown dump asks the server for markdown" {
      try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
  }
  
@@ -1985,6 +2117,90 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..05f7bdea0d500090afc4af94d8be2249
 +        \\[alice](https://www.reddit.com/user/alice/)
 +        \\
 +        \\GCS, with a `max-age` of seven days per service bucket.
++        \\
++    , aw.written());
++}
++
++test "fetch: the shipped shopify rule and the extractor keep the whole app listing" {
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    const matched = site_rules.match(try site_rules.parse(testing.arena_allocator, bytes), "https://apps.shopify.com/pricemole").?;
++    const rule: RuleOpts = .{ .content = matched.content, .remove = matched.remove };
++
++    var page = try testing.pageTest("snitchmd/shopify_app.html", .{});
++    defer page.close();
++    const frame = page.frame().?;
++    try removeMatching(frame, rule.remove);
++
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{}, .rule = rule }, frame, false, &aw.writer);
++    // The hero, the reviews summary and the support text sit in columns with the
++    // class token `lg:tw-top-navOffset--desktop`, which rs-trafilatura alone
++    // would drop as navigation.
++    try testing.expectString(
++        \\# PriceMole: Competitor Tracking
++        \\
++        \\Pricing
++        \\
++        \\From $99/month. Free trial available.
++        \\
++        \\Rating
++        \\
++        \\4.9 [(34)](#adp-reviews)
++        \\
++        \\Developer
++        \\
++        \\[PriceMole](https://apps.shopify.com/partners/pricemole)
++        \\
++        \\## Track competitors and automate pricing.
++        \\
++        \\Track competitor prices and stock across websites and Google Shopping. Discover matching listings, spot pricing opportunities, and automate repricing with margin and price limits you control.
++        \\
++        \\- Competitor Monitoring: track prices and availability
++        \\- Automatic matching of your competition
++        \\
++        \\Categories
++        \\
++        \\[Pricing optimization](https://apps.shopify.com/categories/pricing-optimization/all?surface_detail=pricemole)
++        \\
++        \\Data access
++        \\
++        \\This app needs access to customer names and email addresses to send price alerts.
++        \\
++        \\## Pricing
++        \\
++        \\Starter
++        \\
++        \\### $99 / month
++        \\
++        \\- Track 100 Products
++        \\- Prices crawled 4x per day
++        \\
++        \\## Reviews (34)
++        \\
++        \\Overall rating
++        \\
++        \\4.9
++        \\
++        \\- 91% of ratings are 5 stars
++        \\
++        \\November 5, 2026
++        \\
++        \\We tried a few different matching apps, and this one has worked the best, by far. The team is very responsive.
++        \\
++        \\Luggage Pros
++        \\
++        \\United States
++        \\
++        \\## Support
++        \\
++        \\App support provided by PriceMole.
++        \\
++        \\Launched
++        \\
++        \\September 8, 2017
 +        \\
 +    , aw.written());
 +}
@@ -3962,10 +4178,10 @@ index 0000000000000000000000000000000000000000..d74265a57562110fbe7034f23b38fa46
 +}
 diff --git a/src/rust/html2md/src/elements/blocks.rs b/src/rust/html2md/src/elements/blocks.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..2bcd14ba147a38e6b2ee6d40fcde785fa2ee7cb6
+index 0000000000000000000000000000000000000000..1599b140ac4d4888b6d81d298b3ac59087f8f8a0
 --- /dev/null
 +++ b/src/rust/html2md/src/elements/blocks.rs
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,226 @@
 +//! Block element conversion (paragraphs, blockquotes, hr).
 +
 +use dom_query::Selection;
@@ -4031,6 +4247,11 @@ index 0000000000000000000000000000000000000000..2bcd14ba147a38e6b2ee6d40fcde785f
 +        }
 +    }
 +    Context::Block
++}
++
++/// snitchmd: whether a break after `sel` must keep the text in a list item.
++pub(crate) fn in_list_item(sel: &Selection) -> bool {
++    context(sel) == Context::ListItem
 +}
 +
 +/// snitchmd: separates a block from what comes before it, as its context allows.
@@ -4189,10 +4410,10 @@ index 0000000000000000000000000000000000000000..2bcd14ba147a38e6b2ee6d40fcde785f
 +}
 diff --git a/src/rust/html2md/src/elements/code.rs b/src/rust/html2md/src/elements/code.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..f870a6c1865a9b0d010a41b0ef6a589168f14cfb
+index 0000000000000000000000000000000000000000..038ef83d8c5ef9394566374e804237028af3f3e0
 --- /dev/null
 +++ b/src/rust/html2md/src/elements/code.rs
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,85 @@
 +//! Code element conversion with language detection.
 +
 +use dom_query::Selection;
@@ -4256,21 +4477,34 @@ index 0000000000000000000000000000000000000000..f870a6c1865a9b0d010a41b0ef6a5891
 +        extract_language(sel)
 +    };
 +
++    // snitchmd: a block opened on a list item's indented continuation line keeps
++    // every line at that indentation; an unindented line would end the item and
++    // leave the closing fence to open a new block.
++    let line = &output[output.rfind('\n').map_or(0, |i| i + 1)..];
++    let indent = if line.bytes().all(|b| b == b' ') { line.to_string() } else { String::new() };
++
 +    output.push_str("```");
 +    output.push_str(&lang);
 +    output.push('\n');
-+    output.push_str(sel.text().as_ref());
-+    if !output.ends_with('\n') {
++    let text = sel.text();
++    let mut lines = text.strip_suffix('\n').unwrap_or(&text).split('\n');
++    if text.is_empty() {
++        lines.next();
++    }
++    for code_line in lines {
++        output.push_str(&indent);
++        output.push_str(code_line);
 +        output.push('\n');
 +    }
++    output.push_str(&indent);
 +    output.push_str("```\n\n");
 +}
 diff --git a/src/rust/html2md/src/elements/headings.rs b/src/rust/html2md/src/elements/headings.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..6121389c4975299f85bb8f09d448f514199117e7
+index 0000000000000000000000000000000000000000..8357eed7647711fa09d99081f33e84eba25e789d
 --- /dev/null
 +++ b/src/rust/html2md/src/elements/headings.rs
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,37 @@
 +//! Heading element conversion.
 +
 +use dom_query::Selection;
@@ -4294,7 +4528,14 @@ index 0000000000000000000000000000000000000000..6121389c4975299f85bb8f09d448f514
 +    if level <= options.max_heading_level as usize && level < HEADING_PREFIXES.len() {
 +        output.push_str(HEADING_PREFIXES[level]);
 +        convert_inline_content(sel, output, options, depth);
-+        output.push_str("\n\n");
++        // snitchmd: a blank line would end the list item; the next line is
++        // indented to stay in it.
++        if super::blocks::in_list_item(sel) {
++            output.push('\n');
++            output.push_str(&options.list_indent().repeat(depth + 1));
++        } else {
++            output.push_str("\n\n");
++        }
 +    } else {
 +        // Heading level exceeds max_heading_level, convert to paragraph
 +        convert_inline_content(sel, output, options, depth);
@@ -4850,10 +5091,10 @@ index 0000000000000000000000000000000000000000..eea6ef86d3ccad09340d2358c8f56bec
 +}
 diff --git a/src/rust/html2md/src/lib.rs b/src/rust/html2md/src/lib.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..b20b4972485d617570cc09705dbe373058b110b5
+index 0000000000000000000000000000000000000000..97c31f89bef00b7c9a2c5134a8920e47645a9a64
 --- /dev/null
 +++ b/src/rust/html2md/src/lib.rs
-@@ -0,0 +1,931 @@
+@@ -0,0 +1,949 @@
 +//! Fast HTML to Markdown conversion with GFM support.
 +//!
 +//! # Features
@@ -5771,6 +6012,24 @@ index 0000000000000000000000000000000000000000..b20b4972485d617570cc09705dbe3730
 +    fn test_dash_line_is_not_a_thematic_break() {
 +        assert_eq!(escaped("<p>a</p><p>-----</p><p>b</p>"), "a\n\n\\-----\n\nb\n");
 +        assert_eq!(escaped("<p>a -----</p><p>-x</p>"), "a -----\n\n-x\n");
++    }
++
++    #[test]
++    fn test_heading_in_list_item_keeps_the_item_together() {
++        assert_eq!(
++            html_to_markdown("<ul><li><h4>Sensitive data</h4><p>Name, email</p></li><li><h4>Device</h4><p>IP</p></li></ul>"),
++            "- #### Sensitive data\n  Name, email\n- #### Device\n  IP\n"
++        );
++        assert_eq!(html_to_markdown("<ul><li><h4>Only</h4></li></ul><p>after</p>"), "- #### Only\n\nafter\n");
++    }
++
++    #[test]
++    fn test_code_block_in_list_item_stays_in_the_item() {
++        assert_eq!(
++            html_to_markdown("<ul><li><h4>Title</h4><pre>x\n\ny</pre></li></ul><p>after</p>"),
++            "- #### Title\n  ```\n  x\n\n  y\n  ```\n\nafter\n"
++        );
++        assert_eq!(html_to_markdown("<pre>x\n\n</pre><p>after</p>"), "```\nx\n\n```\n\nafter\n");
 +    }
 +
 +    #[test]
