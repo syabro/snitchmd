@@ -83,6 +83,32 @@ fetch_with_rules() {
   [[ "$output" != *"[View alternatives]("* && "$output" != *$'\nProvider data verified'* ]]
 }
 
+@test "n8n integration page returns the intro, supported actions and FAQ as clean Markdown" {
+  fetch_with_rules "https://n8n.io/integrations/shopify/and/whatsapp-business-cloud/"
+  [[ "$output" == $'# Shopify and WhatsApp Business Cloud integration\n\n'* ]]
+  for part in $'\n\n## Shopify supported actions\n\n' $'\n\n| Create ' $'\n\n## FAQ about ' $'\n\n### '; do
+    [[ "$output" == *"$part"* ]]
+  done
+  broken="$(grep -cE '^(\[#|\]\()' <<<"$output" || true)"
+  [ "$broken" -eq 0 ]
+  chrome="$(grep -cxF -e "Trusted by teams building smarter workflows." -e "Supercharge your CRM" <<<"$output" || true)"
+  [ "$chrome" -eq 0 ]
+  [[ "$output" != *"llms.txt"* && "$output" != *"## Why use n8n"* && "$output" != *"## Other integrations"* ]]
+}
+
+@test "n8n workflow template returns only the template as clean Markdown" {
+  fetch_with_rules "https://n8n.io/workflows/5831-automate-support-qa-reviews-with-intercom-gpt-and-google-sheets/"
+  [[ "$output" == $'# Automate support QA reviews with Intercom, GPT and Google Sheets\n\nCreated by\n\n'* ]]
+  [[ "$output" == *$'\n\nCategories\n\n'* ]]
+  # The description follows the metadata: its own sections and list items.
+  description="${output#*$'\n\nCategories\n\n'}"
+  [[ "$description" == *$'\n\n## '* && "$description" == *$'\n- '* ]]
+  [ "${#description}" -gt 500 ]
+  broken="$(grep -cE '^(\[#|\]\()' <<<"$output" || true)"
+  [ "$broken" -eq 0 ]
+  [[ "$output" != *"llms.txt"* && "$output" != *"[Back to Templates]"* && "$output" != *"## More templates"* ]]
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]

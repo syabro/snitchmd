@@ -28,7 +28,13 @@ higher.
    content and a quality score (0–1). Text that CSS shows with its line breaks (`white-space:
    pre-wrap` and similar) reaches it with `<br>`. Class tokens with a variant prefix (containing
    `:`, such as `lg:tw-top-navOffset--desktop`) are left out of its input: its `NAVIGATION_CLASS`
-   pattern `top[-_]?nav` matches them and drops the content as navigation. A patched copy of quick_html2md
+   pattern `top[-_]?nav` matches them and drops the content as navigation. In its input a
+   `<header>` inside sectioning content is written as `<div>`, and a `<button>` that is a heading's
+   whole content as `<span>`: rs-trafilatura drops every `<header>` outside `article`/`main` with the
+   section's heading, and every `<button>` with its text, which empties accordion headings. Not
+   worked around: rs-trafilatura discards any element whose class contains `widget` (substring
+   match), which drops content in containers such as `code-media-widget`, and it flattens a
+   one-row table into run-together text. A patched copy of quick_html2md
    (`src/rust/html2md` in the Lightpanda tree) turns that content into Markdown: blocks start on
    their own line, `<br>` is a hard break, other whitespace collapses as HTML shows it, links
    without text are left out, and headings and code blocks inside a list item stay in it.

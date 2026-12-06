@@ -1,0 +1,490 @@
+diff --git a/src/browser/dump.zig b/src/browser/dump.zig
+index 217f9f1..9f75845 100644
+--- a/src/browser/dump.zig
++++ b/src/browser/dump.zig
+@@ -48,6 +48,12 @@ pub const Opts = struct {
+     /// NAVIGATION_CLASS (`top[-_]?nav`) reads them as navigation and drops content.
+     drop_variant_classes: bool = false,
+ 
++    /// snitchmd: write a <header> inside sectioning content as <div>, and a <button>
++    /// that is a heading's whole content as <span>. rs-trafilatura drops every
++    /// <header> outside article/main, which takes a section's heading with it,
++    /// and every <button> with its text, which empties accordion headings.
++    content_tags: bool = false,
++
+     pub const Strip = packed struct(u6) {
+         js: bool = false,
+         ui: bool = false,
+@@ -288,8 +294,9 @@ const Walk = struct {
+                     return;
+                 }
+ 
+-                if (opts.drop_variant_classes) {
+-                    try writeStartTagWithoutVariantClasses(el, writer);
++                const tag_name = if (opts.content_tags) contentTagName(el) else el.getTagNameDump();
++                if (opts.drop_variant_classes or opts.content_tags) {
++                    try writeStartTag(el, tag_name, opts.drop_variant_classes, writer);
+                 } else {
+                     try el.format(writer);
+                 }
+@@ -304,7 +311,7 @@ const Walk = struct {
+                     }
+                 }
+ 
+-                const end_tag: ?[]const u8 = if (isVoidElement(el)) null else el.getTagNameDump();
++                const end_tag: ?[]const u8 = if (isVoidElement(el)) null else tag_name;
+ 
+                 const shadow = switch (opts.shadow) {
+                     .skip => null,
+@@ -660,13 +667,46 @@ fn keepsNewlines(node: *Node, text: []const u8, frame: *Frame) bool {
+     return frame._style_manager.whiteSpace(parent).newlines;
+ }
+ 
+-/// snitchmd: `Element.format` with the class tokens that contain `:` left out;
+-/// a class attribute left without tokens is not written.
+-fn writeStartTagWithoutVariantClasses(el: *Node.Element, writer: *std.Io.Writer) !void {
++/// snitchmd: the tag name `content_tags` writes for `el`.
++fn contentTagName(el: *Node.Element) []const u8 {
++    switch (el.getTag()) {
++        .header => if (hasSectioningAncestor(el)) return "div",
++        .button => if (isWholeHeading(el)) return "span",
++        else => {},
++    }
++    return el.getTagNameDump();
++}
++
++/// The parent is h1-h6 and holds nothing but `el`, blank text and comments.
++fn isWholeHeading(el: *Node.Element) bool {
++    const parent = el.asNode().parentElement() orelse return false;
++    switch (parent.getTag()) {
++        .h1, .h2, .h3, .h4, .h5, .h6 => {},
++        else => return false,
++    }
++    var child = parent.asNode().firstChild();
++    while (child) |c| : (child = c.nextSibling()) {
++        if (c == el.asNode()) continue;
++        switch (c._type) {
++            .cdata => {
++                if (c.is(Node.CData.Comment) != null) continue;
++                if (std.mem.trim(u8, c.subtype(Node.CData).getData().str(), " \t\n\r\x0c").len == 0) continue;
++                return false;
++            },
++            else => return false,
++        }
++    }
++    return true;
++}
++
++/// snitchmd: `Element.format` under the tag name `name`; with
++/// `drop_variant_classes`, the class tokens that contain `:` are left out and a
++/// class attribute left without tokens is not written.
++fn writeStartTag(el: *Node.Element, name: []const u8, drop_variant_classes: bool, writer: *std.Io.Writer) !void {
+     try writer.writeByte('<');
+-    try writer.writeAll(el.getTagNameDump());
++    try writer.writeAll(name);
+     for (el._attributes.entries()) |*attr| {
+-        if (!std.mem.eql(u8, attr.name(), "class")) {
++        if (!drop_variant_classes or !std.mem.eql(u8, attr.name(), "class")) {
+             try writer.print(" {f}", .{attr});
+             continue;
+         }
+@@ -899,6 +939,24 @@ test "dump: drop_variant_classes leaves out class tokens with a variant prefix"
+     , aw.written());
+ }
+ 
++test "dump: content_tags renames section headers and whole-heading buttons" {
++    const frame = try testing.createFrame();
++    defer testing.test_session.closeAllPages();
++
++    const doc = frame.window._document;
++    const div = try doc.createElement("div", null, frame);
++    try Frame.parse.htmlAsChildren(frame, div.asNode(),
++        \\<header class="site">a</header><section><header class="lg:x y"><h2>b</h2></header></section><article><header>c</header></article><h3> <button id="q"><span>d</span></button> <!-- x --></h3><h2>e <button>f</button></h2><p><button>g</button></p>
++    );
++
++    var aw: std.Io.Writer.Allocating = .init(testing.allocator);
++    defer aw.deinit();
++    try deep(div.asNode(), .{ .content_tags = true }, &aw.writer, frame);
++    try testing.expectString(
++        \\<div><header class="site">a</header><section><div class="lg:x y"><h2>b</h2></div></section><article><div>c</div></article><h3> <span id="q"><span>d</span></span> <!-- x --></h3><h2>e <button>f</button></h2><p><button>g</button></p></div>
++    , aw.written());
++}
++
+ test "dump: strip.invisible removes templates and their content" {
+     const frame = try testing.createFrame();
+     defer testing.test_session.closeAllPages();
+diff --git a/src/browser/tests/snitchmd/content_tags.html b/src/browser/tests/snitchmd/content_tags.html
+new file mode 100644
+index 0000000..b1a3777
+--- /dev/null
++++ b/src/browser/tests/snitchmd/content_tags.html
+@@ -0,0 +1,15 @@
++<!DOCTYPE html>
++<html><head><title>Content tags</title></head>
++<body>
++<header class="site"><p>Site banner text that names the whole site and its slogan.</p></header>
++<section>
++  <header class="section-header"><h2>Section heading</h2></header>
++  <p>The section explains how weekly reports are collected, checked and sent to the team every Monday morning.</p>
++  <h3><button type="button" aria-expanded="false"><span>Whole heading question?</span></button></h3>
++  <div role="region"><p>The answer to the question is written here in a full sentence with enough words to count.</p></div>
++  <h3>Report title <button type="button">Copy link</button></h3>
++  <p>Another paragraph of the section with real content about the reports and their recipients.</p>
++</section>
++<aside><header><h2>Aside heading</h2></header><p>Aside text about other things.</p></aside>
++<nav><header>Nav header text</header><a href="/a">Nav link</a></nav>
++</body></html>
+diff --git a/src/browser/tests/snitchmd/n8n_integration.html b/src/browser/tests/snitchmd/n8n_integration.html
+new file mode 100644
+index 0000000..2cf6ecf
+--- /dev/null
++++ b/src/browser/tests/snitchmd/n8n_integration.html
+@@ -0,0 +1,123 @@
++<!DOCTYPE html>
++<html><head><title>Acme Shop and ChatWave: Automate Workflows with n8n</title></head>
++<body><div id="__nuxt">
++<header class="fixed top-0"><nav aria-label="Global navigation"><a class="logo" href="/">n8n.io</a><a href="/pricing/">Pricing</a></nav></header>
++<p class="sr-only">See <a href="/llms.txt">llms.txt</a> for all machine-readable content.</p>
++<div>
++<section class="w-full px-padding-lg section-integration-hero pt-module-padding-md">
++  <div class="mx-auto w-full gap-grid-gutter"><div class="gap-gap-md flex flex-col items-start">
++    <nav class="base-breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/integrations/">Integrations</a><span aria-hidden="true">/</span></li><li><a href="/integrations/acme-shop/">Acme Shop integrations</a></li></ol></nav>
++    <div class="gap-gap-lg flex flex-col items-start">
++      <h1 class="text-text-default-primary type-heading-md">Acme Shop and ChatWave integration</h1>
++      <div class="type-body-lg"><div class="content-styles"><div><p>Connect Acme Shop orders with ChatWave messages without writing custom code. Build workflows that fit your stack.</p></div></div></div>
++      <div class="gap-gap-xs flex flex-wrap"><a href="https://app.n8n.cloud/register" class="inline-flex type-action-label rounded-full">Get Started</a><a href="https://www.youtube.com/watch?v=x" class="inline-flex type-action-label rounded-full">See n8n in action</a></div>
++    </div>
++  </div></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md section-how-to-connect">
++  <div class="mx-auto w-full gap-gap-xxxl flex">
++    <header class="section-header flex flex-col items-center"><h2>How to connect Acme Shop and ChatWave</h2></header>
++    <div class="code-media-widget bg-surface-backgrounds-primary"><div class="card"><div class="type-heading-sm em-accent"><h3>Create a new workflow and add the first step</h3></div><div class="type-body-lg"><p>Generic first step text.</p></div></div>
++    <div class="contents"><div role="group" aria-label="Change step"><button type="button">Step 1</button><button type="button">Step 2</button></div></div></div>
++  </div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-sm workflow-template-teaser">
++  <div class="mx-auto w-full grid"><div class="flex flex-col items-start">
++    <ul class="gap-gap-xs group/icons flex flex-wrap"><li><a class="flex" href="/integrations/google-sheets/">Google Sheets</a></li><li><span>+12</span></li></ul>
++    <div class="gap-gap-lg flex flex-col items-start"><h2 class="type-heading-md">Recover abandoned carts with ChatWave</h2><p class="line-clamp-6 whitespace-pre-line">Teaser description of another template.</p>
++    <div class="gap-gap-xs flex flex-wrap"><a href="/workflows/1-recover/" class="inline-flex type-action-label rounded-full">Get started with this workflow</a><button type="button">Copy workflow</button></div></div>
++  </div></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md section-integration-workflows">
++  <div class="mx-auto w-full gap-gap-xxxl flex">
++    <header class="section-header flex flex-col items-center"><h2>Popular ways to use the Acme Shop and ChatWave integration</h2></header>
++    <div class="grid integration-workflows-grid"><a class="card" href="/workflows/1-recover/"><h3>Recover abandoned carts with ChatWave</h3></a></div>
++  </div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md">
++  <div class="mx-auto w-full gap-gap-xxxl flex flex-col max-w-section-default">
++    <header class="section-header flex flex-col items-center"><h2>Build your own Acme Shop and ChatWave integration</h2><div class="content-styles section-description"> Create custom Acme Shop and ChatWave workflows by choosing triggers and actions. </div></header>
++    <div class="grid grid-cols-1 gap-12">
++      <div class="section-supported-actions"><div class="gap-gap-xxxl flex flex-col">
++        <header class="section-header flex flex-col items-start"><h2>Acme Shop supported actions</h2></header>
++        <div class="gap-gap-lg flex flex-col">
++          <div class="node-action-tabs relative"><div class="node-action-tabs-scroll flex"><button type="button">Order</button><button type="button">Product</button></div></div>
++          <div class="node-action-list rounded-xl"><table class="w-full"><tbody><tr><td>Create</td><td>Create an order</td></tr><tr><td>Get</td><td>Get an order</td></tr></tbody></table></div>
++          <div class="node-action-list rounded-xl hidden"><table class="w-full"><tbody><tr><td>Delete</td><td>Delete a product</td></tr><tr><td>Update</td><td>Update a product</td></tr></tbody></table></div>
++        </div>
++      </div></div>
++      <div class="section-supported-actions"><div class="gap-gap-xxxl flex flex-col">
++        <header class="section-header flex flex-col items-start"><h2>ChatWave supported actions</h2></header>
++        <div class="gap-gap-lg flex flex-col">
++          <div class="node-action-tabs relative"><div class="node-action-tabs-scroll flex"><button type="button">Message</button></div></div>
++          <div class="node-action-list rounded-xl"><table class="w-full"><tbody><tr><td>Send</td><td></td></tr><tr><td>Send Template</td><td></td></tr></tbody></table></div>
++        </div>
++      </div></div>
++    </div>
++  </div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md section-integration-comparison-cards">
++  <div class="mx-auto w-full max-w-section-default"><div class="bg-surface-backgrounds-widget px-padding-lg">
++    <h2>Acme Shop and ChatWave integration details</h2>
++    <div class="card"><div class="content-styles type-body-lg"><p>Acme Shop is an online store builder.</p></div></div>
++  </div></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md section-other-integrations">
++  <div class="mx-auto w-full gap-gap-xxxl flex"><header class="section-header"><h2>Other integrations with Acme Shop and ChatWave</h2></header>
++  <div><h3>With Acme Shop</h3><ul><li><article class="other-integrations-card"><h4><a href="/integrations/acme-shop/and/google-sheets/">Acme Shop + Google Sheets</a></h4></article></li></ul></div></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md">
++  <div class="mx-auto w-full max-w-section-default"><div class="flex flex-col gap-8"><div class="card bg-surface-card-secondary">
++    <div class="gap-gap-md flex"><p class="type-body-lg font-emphasised">Supercharge your CRM</p><div class="content-styles preset-banner w-full"><p>Need a more powerful CRM integration?</p></div></div>
++    <a href="https://n8n.io/supercharge-your-crm/" class="inline-flex type-action-label rounded-full">Learn more</a>
++  </div></div></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md section-related-blog-posts">
++  <div class="mx-auto w-full gap-gap-xxxl flex"><header class="section-header"><h2>Acme Shop and ChatWave integration tutorials</h2></header>
++  <ul><li><a class="card" href="/blog/chatwave-bot/"><div><h3>ChatWave bot guide</h3></div><div><span class="type-action-label">Tutorial</span></div></a></li></ul></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md">
++  <div class="mx-auto w-full max-w-section-default"><section class="w-full px-padding-lg"><div class="mx-auto w-full gap-gap-xxxl flex flex-col items-center">
++    <header class="section-header flex flex-col items-center"><div class="type-heading-xl em-accent text-center"><h2>FAQ about Acme Shop integrations</h2></div></header>
++    <div class="gap-gap-md flex w-full flex-col">
++      <div class="group relative isolate rounded-xl"><span aria-hidden="true" class="absolute inset-0"></span><h3 class="type-body-lg"><button id="faq-trigger-0" type="button" aria-expanded="false" aria-controls="faq-panel-0"><span class="min-w-0 flex-1">Can Acme Shop connect with ChatWave?</span><span aria-hidden="true" class="shrink-0"></span></button></h3>
++      <div id="faq-panel-0" role="region" class="overflow-hidden"><div class="px-padding-lg pb-padding-xl"><div class="content-styles"><p>Yes, Acme Shop can connect with ChatWave using <a href="https://n8n.io/">n8n.io</a>.</p></div></div></div></div>
++      <div class="group relative isolate rounded-xl"><h3 class="type-body-lg"><button id="faq-trigger-1" type="button" aria-expanded="false" aria-controls="faq-panel-1"><span class="min-w-0 flex-1">Is n8n secure for integrating Acme Shop and ChatWave?</span></button></h3>
++      <div id="faq-panel-1" role="region" class="overflow-hidden"><div class="px-padding-lg pb-padding-xl"><div class="content-styles"><p>Yes, data transfers are encrypted.</p><ul><li><a href="https://n8n.io/pricing/">n8n Cloud</a>: hosted solution.</li><li><a href="https://docs.n8n.io/hosting/">Self-host</a>: full control.</li></ul></div></div></div></div>
++    </div>
++  </div></section></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md section-community-posts">
++  <div class="mx-auto w-full gap-gap-xxxl flex"><header class="section-header"><h2>Need help setting up your Acme Shop and ChatWave integration?</h2><p>Discover our community's recommendations.</p></header>
++  <ul><li><div class="card"><div><p>Acme Shop webhook not firing</p><p>January 12, 2026·someone</p><p>Forum excerpt text&hellip;</p></div><a href="https://community.n8n.io/t/1" class="inline-flex type-action-label rounded-full">Open topic</a></div></li></ul></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md">
++  <div class="mx-auto w-full max-w-section-wide"><div class="gap-gap-md flex flex-col-reverse"><div class="gap-gap-md flex flex-col items-start"><div class="px-padding-lg py-padding-xxxl relative">
++    <div class="type-heading-xl em-accent text-center"><h2>Looking to integrate Acme Shop and ChatWave in your company?</h2></div>
++    <div class="contents"><div class="flex flex-wrap"><a href="https://n8n-community.typeform.com/to/x" class="inline-flex type-action-label rounded-full">Contact Sales</a></div></div>
++  </div></div><div class="media-container"><div class="base-media"><img src="data:," alt=""></div></div></div></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-sm">
++  <div class="mx-auto w-full flex flex-col"><div class="content-styles type-body-md text-center"><p>Trusted by teams building smarter workflows.</p></div>
++  <div class="flex"><ul><li data-ticker-slot="" class="relative flex"><img data-ticker-logo="" src="data:," alt=""></li></ul></div></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md">
++  <div class="mx-auto w-full max-w-section-wide"><div class="bg-surface-backgrounds-widget p-padding-xl"><div><div class="p-padding-md">
++    <header class="gap-gap-md flex flex-col items-start"><span class="type-action-label">Why</span><div class="type-heading-lg"><h2>Why use n8n to integrate Acme Shop with ChatWave</h2></div></header></div>
++    <div role="group" aria-label="Change feature" class="relative"><div><h3 class="type-heading-xs"><button type="button">Build complex workflows, really fast</button></h3><div><div><p>Generic feature text.</p></div></div></div></div>
++  </div></div></div>
++</section>
++<section class="w-full py-module-padding-md">
++  <div class="mx-auto w-full"><ul class="relative"><li class="testimonial-slide top-0 w-full"><figure class="card dark"><blockquote><p>A testimonial quote.</p></blockquote><figcaption><span class="type-action-label">Someone Famous</span></figcaption></figure></li></ul></div>
++</section>
++<section class="w-full px-padding-lg py-module-padding-md">
++  <div class="mx-auto w-full max-w-section-wide"><div class="gap-gap-md flex flex-col"><div class="gap-gap-md flex flex-col items-start"><div class="px-padding-lg py-padding-xxxl relative">
++    <div class="type-heading-xl em-accent text-center"><h2>Simple enough to understand</h2></div>
++    <div class="contents"><div class="flex flex-wrap"><a href="https://app.n8n.cloud/register" class="inline-flex type-action-label rounded-full">Start building</a></div></div>
++  </div></div></div></div>
++</section>
++</div>
++<footer class="p-padding-lg"><div><a href="/careers/">Careers</a><a href="/legal/">Legal</a><div>© 2026 n8n</div></div></footer>
++</div>
++<div class="cookiescript_banner_container"><div role="dialog" aria-label="This website uses cookies"><div>We use cookies.</div><button>Accept all</button></div></div>
++</body></html>
+diff --git a/src/browser/tests/snitchmd/n8n_workflow.html b/src/browser/tests/snitchmd/n8n_workflow.html
+new file mode 100644
+index 0000000..3805430
+--- /dev/null
++++ b/src/browser/tests/snitchmd/n8n_workflow.html
+@@ -0,0 +1,50 @@
++<!DOCTYPE html>
++<html><head><title>Sync weekly reports with Acme Sheets | n8n workflow template</title></head>
++<body><div id="__nuxt">
++<header class="fixed top-0"><nav aria-label="Global navigation"><a class="logo" href="/">n8n.io</a><a href="/pricing/">Pricing</a></nav></header>
++<p class="sr-only">See <a href="/llms.txt">llms.txt</a> for all machine-readable content.</p>
++<section class="w-full px-padding-lg pt-section-hero-gap-y relative">
++  <div class="mx-auto w-full max-w-section-default"><div class="z-10 relative">
++    <div class="flex flex-col gap-8">
++      <div><div class="gap-gap-md flex flex-col">
++        <a href="/workflows/" class="back-link focus-ring type-body-md">Back to Templates</a>
++        <ul class="gap-gap-xs group/icons flex flex-wrap"><li class="flex size-8"><a class="flex" href="/integrations/acme-sheets/"><div class="tooltip-static"><div role="tooltip" class="absolute opacity-0">Acme Sheets</div></div></a></li><li class="flex size-8"><span class="type-body-lg">+4</span></li></ul>
++        <h1 class="type-heading-lg">Sync weekly reports with Acme Sheets</h1>
++        <div class="mt-4 flex flex-row flex-wrap"><button type="button">Use for free</button></div>
++      </div></div>
++      <div><div class="workflow-viewer rounded-xl"><n8n-demo workflow="{&quot;nodes&quot;:[]}"><div class="embedded_workflow"><div class="canvas-container"><div class="overlay" hidden=""><button>Click to explore</button></div></div></div></n8n-demo></div></div>
++    </div>
++    <section class="w-full py-module-padding-md">
++      <div class="mx-auto w-full max-w-section-default"><div class="flex flex-col gap-8">
++        <div class="flex flex-col gap-10">
++          <div class="content-label-stack"><p class="type-content-label">Created by</p><a href="/creators/jane/" class="creator-avatar type-body-lg flex items-center gap-2"><div class="creator-avatar-thumbnail"><img src="data:," alt="Created by: Jane"></div>Jane Doe </a></div>
++          <div class="content-label-stack"><p class="type-content-label">Last update</p><p class="type-body-lg"> Last update 3 days ago </p></div>
++          <div class="content-label-stack"><p class="type-content-label">Categories</p><ul class="flex flex-row flex-wrap gap-2"><li><a href="/workflows/categories/reporting/"><span class="line-clamp-1">Reporting</span></a></li></ul></div>
++          <div class="share-links flex flex-col"><p class="font-mono uppercase">Share</p></div>
++        </div>
++        <div><div class="content-styles type-body-xl"><div>
++          <h2>How it works</h2>
++          <p>This workflow collects weekly numbers and writes them to <code>Acme Sheets</code>.</p>
++          <ul><li>Runs every Monday</li><li>Appends one row per week</li></ul>
++          <h2>Set up steps</h2>
++          <ol><li>Connect your Acme Sheets account.</li><li>Pick the target sheet.</li></ol>
++        </div></div></div>
++      </div></div>
++    </section>
++    <section class="w-full py-module-padding-md">
++      <div class="mx-auto w-full gap-gap-xxxl flex">
++        <header class="section-header flex flex-col items-center"><h2>More templates by Jane Doe</h2></header>
++        <div class="grid gap-grid-gutter"><a class="card" href="/workflows/2-other/"><h3 class="type-body-xl line-clamp-2">Another template by Jane</h3><div class="flex"><ul class="gap-gap-xs group/icons flex flex-wrap"><li><span>Acme Sheets</span></li><li><span>+2</span></li></ul></div></a></div>
++      </div>
++    </section>
++    <section class="w-full py-module-padding-md">
++      <div class="mx-auto w-full gap-gap-xxxl flex">
++        <header class="section-header flex flex-col items-center"><h2>More<a href="/workflows/categories/reporting/" class="type-action-label">Reporting</a>templates</h2></header>
++        <div class="grid gap-grid-gutter"><a class="card" href="/workflows/3-report/"><h3 class="type-body-xl line-clamp-2">A related reporting template</h3></a></div>
++      </div>
++    </section>
++  </div></div>
++</section>
++<footer class="p-padding-lg"><div><a href="/careers/">Careers</a><div>© 2026 n8n</div></div></footer>
++</div>
++</body></html>
+diff --git a/src/browser/trafilatura.zig b/src/browser/trafilatura.zig
+index 83c0d98..6bebe6c 100644
+--- a/src/browser/trafilatura.zig
++++ b/src/browser/trafilatura.zig
+@@ -55,6 +55,7 @@ pub fn render(allocator: std.mem.Allocator, state: RenderTree.State, opts: dump.
+     html_opts.max_bytes = null;
+     html_opts.newlines_as_br = true;
+     html_opts.drop_variant_classes = true;
++    html_opts.content_tags = true;
+ 
+     var html: std.Io.Writer.Allocating = .init(allocator);
+     defer html.deinit();
+diff --git a/src/lightpanda.zig b/src/lightpanda.zig
+index fd9cb96..ac7cc58 100644
+--- a/src/lightpanda.zig
++++ b/src/lightpanda.zig
+@@ -1514,6 +1514,118 @@ test "fetch: the shipped capterra rule keeps only the reviews" {
+     , aw.written());
+ }
+ 
++fn shippedRuleMarkdown(comptime fixture: []const u8, url: [:0]const u8) ![]const u8 {
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    var opts: FetchOpts = .{ .dump = .{} };
++    applySiteRule(&opts, site_rules.match(try site_rules.parse(testing.arena_allocator, bytes), url).?);
++
++    var page = try testing.pageTest(fixture, .{});
++    defer page.close();
++    const frame = page.frame().?;
++    try removeMatching(frame, opts.rule.remove);
++
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, opts, frame, false, &aw.writer);
++    return aw.written();
++}
++
++test "fetch: the shipped n8n rule keeps an integration page's intro, actions and FAQ" {
++    try testing.expectString(
++        \\# Acme Shop and ChatWave integration
++        \\
++        \\Connect Acme Shop orders with ChatWave messages without writing custom code. Build workflows that fit your stack.
++        \\
++        \\## Build your own Acme Shop and ChatWave integration
++        \\
++        \\Create custom Acme Shop and ChatWave workflows by choosing triggers and actions.
++        \\
++        \\## Acme Shop supported actions
++        \\
++        \\| Create | Create an order |
++        \\| ------ | --------------- |
++        \\| Get    | Get an order    |
++        \\
++        \\| Delete | Delete a product |
++        \\| ------ | ---------------- |
++        \\| Update | Update a product |
++        \\
++        \\## ChatWave supported actions
++        \\
++        \\| Send          |     |
++        \\| ------------- | --- |
++        \\| Send Template |     |
++        \\
++        \\## FAQ about Acme Shop integrations
++        \\
++        \\### Can Acme Shop connect with ChatWave?
++        \\
++        \\Yes, Acme Shop can connect with ChatWave using [n8n.io](https://n8n.io/).
++        \\
++        \\### Is n8n secure for integrating Acme Shop and ChatWave?
++        \\
++        \\Yes, data transfers are encrypted.
++        \\
++        \\- [n8n Cloud](https://n8n.io/pricing/): hosted solution.
++        \\- [Self-host](https://docs.n8n.io/hosting/): full control.
++        \\
++    , try shippedRuleMarkdown("snitchmd/n8n_integration.html", "https://n8n.io/integrations/acme-shop/and/chatwave/"));
++}
++
++test "fetch: the shipped n8n rule keeps a workflow template without related templates" {
++    try testing.expectString(
++        \\# Sync weekly reports with Acme Sheets
++        \\
++        \\Created by
++        \\
++        \\[Jane Doe](/creators/jane/)
++        \\
++        \\Last update
++        \\
++        \\Last update 3 days ago
++        \\
++        \\Categories
++        \\
++        \\- [Reporting](/workflows/categories/reporting/)
++        \\
++        \\## How it works
++        \\
++        \\This workflow collects weekly numbers and writes them to `Acme Sheets`.
++        \\
++        \\- Runs every Monday
++        \\- Appends one row per week
++        \\
++        \\## Set up steps
++        \\
++        \\1. Connect your Acme Sheets account.
++        \\2. Pick the target sheet.
++        \\
++    , try shippedRuleMarkdown("snitchmd/n8n_workflow.html", "https://n8n.io/workflows/1-sync-weekly-reports/"));
++}
++
++test "fetch: the extractor keeps section headers and heading buttons, not page chrome" {
++    var page = try testing.pageTest("snitchmd/content_tags.html", .{});
++    defer page.close();
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, page.frame().?, false, &aw.writer);
++    try testing.expectString(
++        \\## Section heading
++        \\
++        \\The section explains how weekly reports are collected, checked and sent to the team every Monday morning.
++        \\
++        \\### Whole heading question?
++        \\
++        \\The answer to the question is written here in a full sentence with enough words to count.
++        \\
++        \\### Report title
++        \\
++        \\Another paragraph of the section with real content about the reports and their recipients.
++        \\
++    , aw.written());
++}
++
+ test "fetch: shipped remove rules strip clutter without dropping article links" {
+     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+     defer arena.deinit();
+@@ -1601,6 +1713,33 @@ test "fetch: shipped remove rules strip clutter without dropping article links"
+     );
+     try testing.expect(std.mem.find(u8, capterra, "Review text") != null);
+     try testing.expect(std.mem.find(u8, capterra, "Excerpt text") == null);
++
++    // A template category listing also matches /workflows/*/ but has no
++    // workflow canvas: its sections stay.
++    const n8n_listing = try applyAndDump(
++        rules,
++        "https://n8n.io/workflows/categories/reporting/",
++        "",
++        \\<section><h1>Reporting templates</h1></section>
++        \\<section><header class="section-header"><h2>Popular templates</h2></header><a class="card" href="/workflows/1-a/"><h3>Listed template</h3></a></section>
++    ,
++        a,
++    );
++    try testing.expect(std.mem.find(u8, n8n_listing, "Listed template") != null);
++
++    // A section without a heading or a known promo component stays.
++    const n8n_pair = try applyAndDump(
++        rules,
++        "https://n8n.io/integrations/acme-shop/and/chatwave/",
++        "",
++        \\<section><h1>Acme Shop and ChatWave integration</h1></section>
++        \\<section><div class="content-styles"><p>Headingless note</p><a class="type-action-label" href="/docs/">Docs</a></div></section>
++        \\<section><div class="content-styles preset-banner"><p>Banner text</p></div></section>
++    ,
++        a,
++    );
++    try testing.expect(std.mem.find(u8, n8n_pair, "Headingless note") != null);
++    try testing.expect(std.mem.find(u8, n8n_pair, "Banner text") == null);
+ }
+ 
+ test "fetch: applySiteRule lets each CLI option override its part of the rule" {

@@ -1,0 +1,93 @@
+diff --git a/docs/design.md b/docs/design.md
+index a1b44f4..22deb7e 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -28,7 +28,13 @@ higher.
+    content and a quality score (0–1). Text that CSS shows with its line breaks (`white-space:
+    pre-wrap` and similar) reaches it with `<br>`. Class tokens with a variant prefix (containing
+    `:`, such as `lg:tw-top-navOffset--desktop`) are left out of its input: its `NAVIGATION_CLASS`
+-   pattern `top[-_]?nav` matches them and drops the content as navigation. A patched copy of quick_html2md
++   pattern `top[-_]?nav` matches them and drops the content as navigation. In its input a
++   `<header>` inside sectioning content is written as `<div>`, and a `<button>` that is a heading's
++   whole content as `<span>`: rs-trafilatura drops every `<header>` outside `article`/`main` with the
++   section's heading, and every `<button>` with its text, which empties accordion headings. Not
++   worked around: rs-trafilatura discards any element whose class contains `widget` (substring
++   match), which drops content in containers such as `code-media-widget`, and it flattens a
++   one-row table into run-together text. A patched copy of quick_html2md
+    (`src/rust/html2md` in the Lightpanda tree) turns that content into Markdown: blocks start on
+    their own line, `<br>` is a hard break, other whitespace collapses as HTML shows it, links
+    without text are left out, and headings and code blocks inside a list item stay in it.
+diff --git a/rules.json b/rules.json
+index 3731240..668c787 100644
+--- a/rules.json
++++ b/rules.json
+@@ -128,6 +128,36 @@
+         "[aria-labelledby=\"review-source-label\"]",
+         "div.sticky.top-32"
+       ]
++    },
++    {
++      "host": "n8n.io",
++      "path": "/integrations/*/and/*/",
++      "remove": [
++        "p.sr-only:has(a[href$=\"llms.txt\"])",
++        "nav.base-breadcrumbs",
++        ".section-integration-hero a.type-action-label",
++        "section.section-how-to-connect",
++        "section.workflow-template-teaser",
++        "section.section-integration-workflows",
++        "section.section-other-integrations",
++        "section.section-related-blog-posts",
++        "section.section-community-posts",
++        "section:has(.preset-banner)",
++        "section:has(.em-accent + .contents a.type-action-label)",
++        "section:has([aria-label=\"Change feature\"])",
++        "section:has([data-ticker-slot])",
++        "section:has(.testimonial-slide)"
++      ]
++    },
++    {
++      "host": "n8n.io",
++      "path": "/workflows/*/",
++      "remove": [
++        "p.sr-only:has(a[href$=\"llms.txt\"])",
++        "a.back-link",
++        "ul[class~=\"group/icons\"]",
++        "body:has(n8n-demo) section:has(header.section-header):not(:has(h1))"
++      ]
+     }
+   ]
+ }
+diff --git a/tests/rules.bats b/tests/rules.bats
+index 9a4d70c..109d180 100644
+--- a/tests/rules.bats
++++ b/tests/rules.bats
+@@ -83,6 +83,28 @@ fetch_with_rules() {
+   [[ "$output" != *"[View alternatives]("* && "$output" != *$'\nProvider data verified'* ]]
+ }
+ 
++@test "n8n integration page returns the intro, supported actions and FAQ as clean Markdown" {
++  fetch_with_rules "https://n8n.io/integrations/shopify/and/whatsapp-business-cloud/"
++  [[ "$output" == $'# Shopify and WhatsApp Business Cloud integration\n\n'* ]]
++  for part in $'\n\n## Shopify supported actions\n\n' $'\n\n| Create ' $'\n\n## FAQ about ' $'\n\n### '; do
++    [[ "$output" == *"$part"* ]]
++  done
++  broken="$(grep -cE '^(\[#|\]\()' <<<"$output" || true)"
++  [ "$broken" -eq 0 ]
++  chrome="$(grep -cxF -e "Trusted by teams building smarter workflows." -e "Supercharge your CRM" <<<"$output" || true)"
++  [ "$chrome" -eq 0 ]
++  [[ "$output" != *"llms.txt"* && "$output" != *"## Why use n8n"* && "$output" != *"## Other integrations"* ]]
++}
++
++@test "n8n workflow template returns only the template as clean Markdown" {
++  fetch_with_rules "https://n8n.io/workflows/5831-automate-support-qa-reviews-with-intercom-gpt-and-google-sheets/"
++  [[ "$output" == $'# Automate support QA reviews with Intercom, GPT and Google Sheets\n\nCreated by\n\n'* ]]
++  [[ "$output" == *$'\n\nCategories\n\n'* ]]
++  broken="$(grep -cE '^(\[#|\]\()' <<<"$output" || true)"
++  [ "$broken" -eq 0 ]
++  [[ "$output" != *"llms.txt"* && "$output" != *"[Back to Templates]"* && "$output" != *"## More templates"* ]]
++}
++
+ @test "x profile returns bio, pinned post, and recent posts" {
+   fetch_with_rules "https://x.com/can1357"
+   [[ "$output" == *"I break software for a living"* ]]

@@ -293,13 +293,20 @@ network fetching.
   - the check URLs return 14,821, 29,744 and 26,948 chars (was 19,252, 33,370 and 30,230): `# Reviews of <product>`, the Ease of use and Customer Service ratings, `## Showing most helpful reviews` with the review count, then each review (reviewer, `###` title, date, rating, answers, switched from / alternatives, vendor response); gated reviews keep their role, rating, date and the AI summary
   - not covered: the product's overall rating (it was in the hero; rs-trafilatura drops the hero on most pages once its notes are gone); adjacent alternative links run together (`[A](…)[B](…)`, the gap is CSS); line breaks inside review text are joined; per-review detailed ratings and the review-source tooltip (hover popovers); the reviewer block stands before the review's `###` title (page order); `&amp;` and U+FFFD come from the site's data
 
-- [ ] SIT-032 Return clean valid Markdown for n8n integration and workflow pages		#extraction
+- [x] SIT-032 Return clean valid Markdown for n8n integration and workflow pages		#extraction
   n8n integration (`n8n.io/integrations/...`) and workflow template (`n8n.io/workflows/<id>-<slug>/`) pages return only their own content as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://n8n.io/integrations/shopify/and/whatsapp-business-cloud/`
   - `https://n8n.io/workflows/8225-track-weekly-keyword-rankings-with-google-serp-serper-api-and-google-sheets/`
   - `https://n8n.io/workflows/5831-automate-support-qa-reviews-with-intercom-gpt-and-google-sheets/`
+
+  **Implemented:**
+  - engine: in the HTML given to the extractor, a `<header>` inside sectioning content is written as `<div>` and a `<button>` that is a heading's whole content as `<span>`. rs-trafilatura dropped every `<header>` outside `article`/`main`, which took each section's H2 with it, and every `<button>` with its text, which emptied the FAQ questions (`h3 > button`). A page-level header, headers inside `aside`/`nav` and a button beside heading text stay out as before. `--html-output` saves this extractor input
+  - an `n8n.io` rule for pair pages `/integrations/*/and/*/` drops the llms.txt pointer, breadcrumbs, hero buttons, the how-to-connect section, the template teaser and cards, other integrations, tutorials, community posts, the CRM banner, the Contact Sales and Start building blocks, "Why use n8n", the logo ticker and testimonials. Before, rs-trafilatura's main extraction kept 60 chars and its fallback returned the whole page as plain paragraphs without H1, headings or links
+  - an `n8n.io` rule for `/workflows/*/` drops the llms.txt pointer, Back to Templates, the truncated node icon list and the related template sections (whose cards gave headings inside links, invalid Markdown). Every removal requires the workflow canvas (`n8n-demo`), so `/workflows/categories/…` listings stay untouched
+  - the check URLs return 3,830, 2,011 and 1,273 chars (was 10,588, 3,056 and 3,115): the pair page as H1, intro, "Build your own", the supported actions of both apps as tables, FAQ with its questions as H3; workflows as H1, Created by, Last update, Categories and the full description
+  - not covered: single-app integration pages `/integrations/<app>/` (a different layout, mostly a grid of hundreds of integration links); the how-to-connect step and the integration details (app descriptions with docs links), dropped by rs-trafilatura because their containers' classes contain `widget`; the supported-action tab labels (Order, Product…), which are buttons, so each table's first row is its header; a one-row table would come out as run-together text (rs-trafilatura flattens it); 8225's description has no lists in the site's HTML; `Last update` repeats in the site's own text
 
 - [ ] SIT-033 Return clean valid Markdown for Freelancer project pages		#extraction
   Freelancer project pages (`freelancer.com/projects/<category>/<slug>`) return only the job post as clean valid Markdown.

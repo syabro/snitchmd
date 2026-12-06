@@ -128,6 +128,36 @@
         "[aria-labelledby=\"review-source-label\"]",
         "div.sticky.top-32"
       ]
+    },
+    {
+      "host": "n8n.io",
+      "path": "/integrations/*/and/*/",
+      "remove": [
+        "p.sr-only:has(a[href$=\"llms.txt\"])",
+        "nav.base-breadcrumbs",
+        ".section-integration-hero a.type-action-label",
+        "section.section-how-to-connect",
+        "section.workflow-template-teaser",
+        "section.section-integration-workflows",
+        "section.section-other-integrations",
+        "section.section-related-blog-posts",
+        "section.section-community-posts",
+        "section:has(.preset-banner)",
+        "section:has(.em-accent + .contents a.type-action-label)",
+        "section:has([aria-label=\"Change feature\"])",
+        "section:has([data-ticker-slot])",
+        "section:has(.testimonial-slide)"
+      ]
+    },
+    {
+      "host": "n8n.io",
+      "path": "/workflows/*/",
+      "remove": [
+        "p.sr-only:has(a[href$=\"llms.txt\"])",
+        "body:has(n8n-demo) a.back-link",
+        "body:has(n8n-demo) ul[class~=\"group/icons\"]",
+        "body:has(n8n-demo) section:has(header.section-header):not(:has(h1))"
+      ]
     }
   ]
 }
