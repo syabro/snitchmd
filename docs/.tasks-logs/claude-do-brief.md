@@ -77,6 +77,13 @@ Each task is a business requirement: `snitchmd <url>` on a class of pages return
 - Before proposing another new rule field, check whether the existing ones (`content`, `remove`, `waitFor`, `stylesheets`, `pageType`, `exactPath`, `removeSections`, `removeRanges`, `unwrap`) already do the job. Six fields were added in this batch; a seventh needs a clear reason in the plan.
 - A rule that uses a field old binaries know (for example `removeSections`) together with new ones can damage output on those binaries. Check each new rule against binaries that know only part of its fields.
 
+## Facts added after SIT-037 (commit 19dea95)
+
+- Rule field `plainMarkdown: true`: for matching pages a `text/plain` answer to the Markdown request is treated as served Markdown. Without it such an answer is loaded as `<pre>` and comes out as one fenced code block (symptom: whole page inside a fence, `title=""`, a non-null quality). Check the response content type before deciding which path a page takes.
+- Served Markdown now keeps the leading spaces of its first line; only blank lines around the text are removed.
+- When a live bats run goes through a wrapper that saves output, the wrapper must return snitchmd's exit code, not `tee`'s.
+- Write logs, docs, commit messages and the final report in English.
+
 ## Hard rules
 
 - Fetch pages only with snitchmd (`dist/snitchmd`). No `curl`, `wget` or other fetchers against target sites, including their CDN assets.
