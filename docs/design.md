@@ -24,8 +24,11 @@ higher.
 3. **Page: Lightpanda's engine.** V8, no rendering. CLI fetch waits for the page to settle
    (`--wait-until settled`, up to 30 s). `style-index.js` patches a Lightpanda bug that React
    sites hit.
-4. **Extraction: rs-trafilatura.** The rendered DOM passes to rs-trafilatura, which returns the main
-   content as Markdown and a quality score (0–1).
+4. **Extraction: rs-trafilatura.** The rendered DOM passes to rs-trafilatura, which picks the main
+   content and a quality score (0–1). Text that CSS shows with its line breaks (`white-space:
+   pre-wrap` and similar) reaches it with `<br>`. A patched copy of quick_html2md
+   (`src/rust/html2md` in the Lightpanda tree) turns that content into Markdown: blocks start on
+   their own line, `<br>` is a hard break.
 5. **Wrapper (`src/snitchmd.zig`):** handles the result cache, stderr summary, `--json`, and exit
    codes. Results with quality < 0.5 are not cached.
 
@@ -145,8 +148,8 @@ Bloomberg (PerimeterX) blocked intermittently regardless of client.
 
 - `fetch --json` reports `bot_challenge` (`cloudflare`, `aws_waf`, `vercel`) and `page_status`
   (JS errors, skipped resources, missing APIs).
-- In its default mode (extracting Markdown without scripts, selectors, or injected code), `snitchmd
-  URL` requests Markdown directly (`Accept: text/markdown`). If the server returns Markdown (such as
+- In its default mode (extracting Markdown without scripts, selectors, injected code, or a matching
+  site rule), `snitchmd URL` requests Markdown directly (`Accept: text/markdown`). If the server returns Markdown (such as
   cloudflare.com), snitchmd passes it through as is.
 - No `window.chrome`, plugins, WebGL, service workers, `navigator.getBattery`, `getUserMedia`.
 

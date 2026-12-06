@@ -466,10 +466,21 @@ index 499080de96e310c0c27791a071143f5923802b74..90a1ee21309dd9e4a007118ef1881630
      const frame = try testing.createFrame();
      defer testing.test_session.closeAllPages();
 diff --git a/src/browser/dump.zig b/src/browser/dump.zig
-index 4ca66901716eee25dad35bf5ab785907cebf26dc..0db0265f2f498d2520ddbdc9ac54671795a4f1a7 100644
+index 4ca66901716eee25dad35bf5ab785907cebf26dc..59f9d5ef2ffcf9fe8b99c34c76b518a3292a630b 100644
 --- a/src/browser/dump.zig
 +++ b/src/browser/dump.zig
-@@ -120,7 +120,7 @@ pub fn deep(node: *Node, opts: Opts, writer: *std.Io.Writer, frame: *Frame) Erro
+@@ -39,6 +39,10 @@ pub const Opts = struct {
+     // Nodes to remove (clutter remove, from RenderTree.resolve)
+     pruned: ?*const RenderTree.PruneSet = null,
+ 
++    /// snitchmd: write newlines that CSS shows as line breaks (white-space:
++    /// pre-wrap and the like) as <br>, for converters that read HTML without CSS.
++    newlines_as_br: bool = false,
++
+     pub const Strip = packed struct(u6) {
+         js: bool = false,
+         ui: bool = false,
+@@ -120,7 +124,7 @@ pub fn deep(node: *Node, opts: Opts, writer: *std.Io.Writer, frame: *Frame) Erro
  fn _deep(node: *Node, opts: Opts, writer: *std.Io.Writer, frame: *Frame) Error!void {
      var walk: Walk = .init(opts, writer, frame);
      defer walk.deinit();
@@ -478,7 +489,7 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..0db0265f2f498d2520ddbdc9ac546717
      return walk.run();
  }
  
-@@ -149,7 +149,7 @@ const Walk = struct {
+@@ -149,7 +153,7 @@ const Walk = struct {
  
      const Rest = union(enum) {
          siblings: ?*Node,
@@ -487,7 +498,7 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..0db0265f2f498d2520ddbdc9ac546717
          assigned: []const *Node,
          // An iframe's content document (opts.with_frames)
          document: ?*Node.Document,
-@@ -174,13 +174,13 @@ const Walk = struct {
+@@ -174,13 +178,13 @@ const Walk = struct {
              switch (top.rest) {
                  .siblings => |*cursor| if (cursor.*) |n| {
                      cursor.* = n.nextSibling();
@@ -503,7 +514,7 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..0db0265f2f498d2520ddbdc9ac546717
                      continue;
                  },
                  .document => |*doc| if (doc.*) |d| {
-@@ -239,7 +239,7 @@ const Walk = struct {
+@@ -239,7 +243,7 @@ const Walk = struct {
          try self.open("template", .{ .siblings = shadow.asNode().firstChild() });
      }
  
@@ -512,7 +523,22 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..0db0265f2f498d2520ddbdc9ac546717
          const opts = self.opts;
          const writer = self.writer;
          const frame = self.frame;
-@@ -274,17 +274,6 @@ const Walk = struct {
+@@ -261,8 +265,13 @@ const Walk = struct {
+                     try writer.writeAll(cd.getData().str());
+                     try writer.writeAll("?>");
+                 } else {
++                    const text = cd.getData().str();
+                     if (shouldEscapeText(node._parent)) {
+-                        try writeEscapedText(cd.getData().str(), writer);
++                        if (opts.newlines_as_br and keepsNewlines(node, text, frame)) {
++                            try writeEscapedLines(text, writer);
++                        } else {
++                            try writeEscapedText(text, writer);
++                        }
+                     } else {
+                         try writer.writeAll(cd.getData().str());
+                     }
+@@ -274,17 +283,6 @@ const Walk = struct {
                      return;
                  }
  
@@ -530,7 +556,79 @@ index 4ca66901716eee25dad35bf5ab785907cebf26dc..0db0265f2f498d2520ddbdc9ac546717
                  try el.format(writer);
  
                  if (opts.shadow == .rendered) {
-@@ -912,6 +901,50 @@ test "dump: shadow modes" {
+@@ -634,6 +632,34 @@ fn shouldEscapeText(node_: ?*Node) bool {
+     }
+     return true;
+ }
++/// snitchmd: whether the newlines in `text` show as line breaks: its element's
++/// computed white-space keeps them (pre, pre-wrap, pre-line, break-spaces).
++/// Text inside <pre>, <textarea>, <code> or a table cell is left alone:
++/// converters read its text and would drop the <br>.
++fn keepsNewlines(node: *Node, text: []const u8, frame: *Frame) bool {
++    if (std.mem.indexOfScalar(u8, text, '\n') == null) return false;
++    const parent = node.parentElement() orelse return false;
++    // Template contents live in an inert document without styles.
++    if (parent.ownerFrame(frame) != frame) return false;
++    var current: ?*Node.Element = parent;
++    while (current) |el| : (current = el.asNode().parentElement()) {
++        switch (el.getTag()) {
++            .pre, .textarea, .code, .td, .th => return false,
++            else => {},
++        }
++    }
++    return frame._style_manager.whiteSpace(parent).newlines;
++}
++
++fn writeEscapedLines(text: []const u8, writer: *std.Io.Writer) !void {
++    var lines = std.mem.splitScalar(u8, text, '\n');
++    try writeEscapedText(lines.first(), writer);
++    while (lines.next()) |line| {
++        try writer.writeAll("<br>");
++        try writeEscapedText(line, writer);
++    }
++}
++
+ fn writeEscapedText(text: []const u8, writer: *std.Io.Writer) !void {
+     // Fast path: if no special characters, write directly
+     const first_special = std.mem.findAnyPos(u8, text, 0, &.{ '&', '<', '>', 194 }) orelse {
+@@ -788,6 +814,36 @@ test "dump: strip.invisible removes author display:none elements" {
+     );
+ }
+ 
++test "dump: newlines_as_br writes newlines that CSS shows as <br>" {
++    const frame = try testing.createFrame();
++    defer testing.test_session.closeAllPages();
++
++    const doc = frame.window._document;
++    const div = try doc.createElement("div", null, frame);
++    try Frame.parse.htmlAsChildren(frame, div.asNode(),
++        \\<p style="white-space: pre-wrap">a
++        \\b<span>c
++        \\d</span></p><pre>x
++        \\y</pre><p>e
++        \\f</p><template><p style="white-space: pre-wrap">g
++        \\h</p></template><p style="white-space: pre-wrap"><code>i
++        \\j</code></p><table><tbody><tr><td style="white-space: pre-wrap">k
++        \\l</td></tr></tbody></table>
++    );
++
++    var aw: std.Io.Writer.Allocating = .init(testing.allocator);
++    defer aw.deinit();
++    try deep(div.asNode(), .{ .newlines_as_br = true }, &aw.writer, frame);
++    try testing.expectString(
++        \\<div><p style="white-space: pre-wrap">a<br>b<span>c<br>d</span></p><pre>x
++        \\y</pre><p>e
++        \\f</p><template><p style="white-space: pre-wrap">g
++        \\h</p></template><p style="white-space: pre-wrap"><code>i
++        \\j</code></p><table><tbody><tr><td style="white-space: pre-wrap">k
++        \\l</td></tr></tbody></table></div>
++    , aw.written());
++}
++
+ test "dump: strip.invisible removes templates and their content" {
+     const frame = try testing.createFrame();
+     defer testing.test_session.closeAllPages();
+@@ -912,6 +968,50 @@ test "dump: shadow modes" {
      , aw.written());
  }
  
@@ -706,6 +804,42 @@ index 0000000000000000000000000000000000000000..7beecee3eca4f21ee879ea5cf16635f6
 +    <p>The third paragraph closes the story with a conclusion that is long enough to count as main content.</p>
 +  </article>
 +  <footer>FooterCopyright 2026</footer>
++</body>
++</html>
+diff --git a/src/browser/tests/snitchmd/job_card.html b/src/browser/tests/snitchmd/job_card.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..298a1219e73063f3add58d8ea1ccd99778b55f51
+--- /dev/null
++++ b/src/browser/tests/snitchmd/job_card.html
+@@ -0,0 +1,30 @@
++<!DOCTYPE html>
++<html>
++<head><title>Data Collection Developer - Freelance Job - Upwork</title>
++<style>.multiline-text{white-space:pre-wrap}</style></head>
++<body>
++  <header><a href="/signup">Sign up</a></header>
++  <main id="main">
++    <span class="nuxt-route-announcer"><span>Data Collection Developer - Freelance Job - Upwork</span></span>
++    <div class="job-details-content"><div><div class="job-details-card">
++      <div class="air3-card-sections flex-1">
++        <header class="air3-card-section"><h1>Data Collection Developer</h1><div><span>Posted 2 weeks ago</span></div><div><p>Worldwide</p></div></header>
++        <section class="air3-card-section"><div data-test="Description"><strong>Summary</strong><p class="multiline-text">Job Type: Fixed-price
++Start Date: ASAP
++- Collect 3,000 usernames daily.
++- Store them in a <span>spreadsheet
++every day</span>.
++
++We need a reliable long-term solution for this collection work and more automation later.</p></div></section>
++        <section class="air3-card-section"><ul><li><strong>$500.00</strong><div>Fixed-price</div></li><li><strong>Remote Job</strong></li></ul></section>
++        <section class="air3-card-section"><h5>Skills and Expertise</h5><div class="skills-list"><span><span class="badge"><div>Web Scraping</div></span></span><span class="popover"><span><div class="air3-popper-trigger" role="button">+ 1 more</div></span><span class="air3-popper" style="display: none;"><div class="skills-list"><span><span class="badge"><div>Scrapy</div></span></span></div></span></span></div></section>
++        <section class="air3-card-section"><h5>Activity on this job</h5><ul><li><span>Proposals:</span><span class="help-icon"><span><div class="air3-popper-trigger" role="button"></div></span><span class="air3-popper" style="display: none;"><p>This range includes relevant proposals.</p></span></span><div>20 to 50</div></li><li><span>Interviewing:</span><div>2</div></li></ul></section>
++        <div class="cfe-about-client-v2 air3-card-section"><h5>About the client</h5><div><small>Member since Mar 26, 2026</small></div><ul><li><strong>USA</strong><div>Orlando</div></li><li><div>1,078 hours</div></li></ul></div>
++        <div class="air3-card-section"><div class="mt-8x"><h3>How it works</h3><ul><li>Create your free profile</li></ul></div><div class="mt-8x"><h3>About Upwork</h3><p>Trusted by</p></div></div>
++      </div>
++      <div class="sidebar air3-card-sections"><p>Explore Upwork opportunities for free</p><a href="/signup">Sign up</a></div>
++    </div></div></div>
++  </main>
++  <footer>FooterCopyright</footer>
 +</body>
 +</html>
 diff --git a/src/browser/tests/snitchmd/login.html b/src/browser/tests/snitchmd/login.html
@@ -891,10 +1025,10 @@ index 66ee03c93f858a13ca163cd667681fb50ca4aee8..86eda558a5cd93c31b9fe7bfb8d9c104
                  \\{
 diff --git a/src/browser/trafilatura.zig b/src/browser/trafilatura.zig
 new file mode 100644
-index 0000000000000000000000000000000000000000..e1fc1b3c929ba8060466f348521be533124d4a80
+index 0000000000000000000000000000000000000000..c0934a00ac9efd474e1943010f4131df0c4c259a
 --- /dev/null
 +++ b/src/browser/trafilatura.zig
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,126 @@
 +// snitchmd: `--dump markdown` serializes the rendered DOM to HTML, then
 +// extracts the main content as Markdown with rs-trafilatura (src/rust/trafilatura).
 +// Lightpanda's own whole-page converter stays as `--dump markdown_full`.
@@ -944,6 +1078,7 @@ index 0000000000000000000000000000000000000000..e1fc1b3c929ba8060466f348521be533
 +    // max_bytes caps the Markdown below, not the HTML fed to the extractor.
 +    var html_opts = opts;
 +    html_opts.max_bytes = null;
++    html_opts.newlines_as_br = true;
 +
 +    var html: std.Io.Writer.Allocating = .init(allocator);
 +    defer html.deinit();
@@ -1274,7 +1409,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..843ba02a4b018afbca634fc6ad0be43367b0b740 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..bdd0e97d96766a95b7192b497343fab55b542c40 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -1556,7 +1691,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..843ba02a4b018afbca634fc6ad0be433
  
      // Injected scripts run against the DOM too.
      var scripts: std.ArrayList([]const u8) = .empty;
-@@ -862,6 +1025,169 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -862,6 +1025,231 @@ test "fetch: a markdown dump asks the server for markdown" {
      try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
  }
  
@@ -1619,6 +1754,68 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..843ba02a4b018afbca634fc6ad0be433
 +    try testing.expectError(error.SelectorNotFound, dumpRoot(frame, .{ .dump = .{}, .selector = "#missing" }));
 +
 +    try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .rule = .{ .remove = &.{"a"} } }));
++}
++
++test "fetch: a site rule and the extractor turn a job card into valid Markdown" {
++    var page = try testing.pageTest("snitchmd/job_card.html", .{});
++    defer page.close();
++    const frame = page.frame().?;
++
++    // The upwork.com rule from rules.json.
++    const rule: RuleOpts = .{ .content = "main", .remove = &.{
++        ".nuxt-route-announcer",
++        ".job-details-card .sidebar",
++        ".job-details-card .air3-card-sections > div.air3-card-section:not([class*=\"about-client\"])",
++        ".air3-popper:not(:has(.skills-list))",
++        ".air3-popper-trigger",
++    } };
++    try removeMatching(frame, rule.remove);
++
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{}, .rule = rule }, frame, false, &aw.writer);
++    try testing.expectString(
++        \\# Data Collection Developer
++        \\
++        \\Posted 2 weeks ago
++        \\
++        \\Worldwide
++        \\
++        \\**Summary**
++        \\
++        \\Job Type: Fixed-price\
++        \\Start Date: ASAP\
++        \\\- Collect 3,000 usernames daily.\
++        \\\- Store them in a spreadsheet\
++        \\every day.
++        \\
++        \\We need a reliable long-term solution for this collection work and more automation later.
++        \\
++        \\- **$500.00**\
++        \\  Fixed-price
++        \\- **Remote Job**
++        \\
++        \\##### Skills and Expertise
++        \\
++        \\Web Scraping
++        \\
++        \\Scrapy
++        \\
++        \\##### Activity on this job
++        \\
++        \\- Proposals:\
++        \\  20 to 50
++        \\- Interviewing:\
++        \\  2
++        \\
++        \\##### About the client
++        \\
++        \\Member since Mar 26, 2026
++        \\
++        \\- **USA**\
++        \\  Orlando
++        \\- 1,078 hours
++        \\
++    , aw.written());
 +}
 +
 +test "fetch: shipped remove rules strip clutter without dropping article links" {
@@ -1956,7 +2153,7 @@ index 2533b34a5d5634592adb4682bfd6979cfa2f1f2a..aa57bf7b3027d7e3493b6cc12e91c610
          self.clearHeaders();
  
 diff --git a/src/rust/Cargo.lock b/src/rust/Cargo.lock
-index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721df5ad635c 100644
+index 873b27796bce185d66842c75944296c0903037b8..4958fa2af0adf9953d1d0faa62a4d1f9a9d501fc 100644
 --- a/src/rust/Cargo.lock
 +++ b/src/rust/Cargo.lock
 @@ -8,6 +8,24 @@ version = "2.0.1"
@@ -2060,7 +2257,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "crc32fast"
  version = "1.5.0"
-@@ -67,6 +135,50 @@ dependencies = [
+@@ -67,6 +135,56 @@ dependencies = [
   "cfg-if",
  ]
  
@@ -2108,10 +2305,16 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
 + "syn 2.0.101",
 +]
 +
++[[package]]
++name = "diff"
++version = "0.1.13"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "56254986775e3233ffa9c4d7d3faaf6d36a2c09d30b20687e9f88bc8bafc16c8"
++
  [[package]]
  name = "displaydoc"
  version = "0.2.6"
-@@ -78,6 +190,36 @@ dependencies = [
+@@ -78,6 +196,36 @@ dependencies = [
   "syn 2.0.101",
  ]
  
@@ -2148,7 +2351,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "encoding_rs"
  version = "0.8.35"
-@@ -102,6 +244,12 @@ dependencies = [
+@@ -102,6 +250,12 @@ dependencies = [
   "simd-adler32",
  ]
  
@@ -2161,7 +2364,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "flate2"
  version = "1.1.9"
-@@ -150,6 +298,40 @@ dependencies = [
+@@ -150,6 +304,40 @@ dependencies = [
   "percent-encoding",
  ]
  
@@ -2202,7 +2405,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "harfrust"
  version = "0.12.0"
-@@ -171,6 +353,26 @@ dependencies = [
+@@ -171,6 +359,26 @@ dependencies = [
   "foldhash",
  ]
  
@@ -2229,7 +2432,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "html5ever"
  version = "0.40.0"
-@@ -178,10 +380,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -178,10 +386,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "a1fb45cc6b576ff3c8053c7a1a4c14b2b24ae166ab6a3e5bc5856aa45d39de70"
  dependencies = [
   "log",
@@ -2265,7 +2468,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "icu_collections"
  version = "2.2.0"
-@@ -331,6 +557,23 @@ dependencies = [
+@@ -331,6 +563,23 @@ dependencies = [
   "icu_properties",
  ]
  
@@ -2289,7 +2492,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "libc"
  version = "0.2.172"
-@@ -343,6 +586,7 @@ version = "0.1.0"
+@@ -343,6 +592,7 @@ version = "0.1.0"
  dependencies = [
   "lightpanda-html5ever",
   "lightpanda-render",
@@ -2297,7 +2500,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  ]
  
  [[package]]
-@@ -350,7 +594,7 @@ name = "lightpanda-html5ever"
+@@ -350,7 +600,7 @@ name = "lightpanda-html5ever"
  version = "0.1.0"
  dependencies = [
   "encoding_rs",
@@ -2306,7 +2509,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
   "idna",
   "typed-arena",
   "url",
-@@ -369,6 +613,13 @@ dependencies = [
+@@ -369,6 +619,14 @@ dependencies = [
   "tiny-skia",
  ]
  
@@ -2314,13 +2517,14 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
 +name = "lightpanda-trafilatura"
 +version = "0.1.0"
 +dependencies = [
++ "quick_html2md 0.2.1",
 + "rs-trafilatura",
 +]
 +
  [[package]]
  name = "linebender_resource_handle"
  version = "0.1.1"
-@@ -397,6 +648,23 @@ version = "0.4.27"
+@@ -397,6 +655,23 @@ version = "0.4.27"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "13dc2df351e3202783a1fe0d44375f7295ffb4049267b0f3018346dc122a1d94"
  
@@ -2344,7 +2548,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "markup5ever"
  version = "0.40.0"
-@@ -404,8 +672,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -404,8 +679,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "0ab3dc68ac4a0f5719e560136778c1ee716e296030d75dbd4484e37e39e3a842"
  dependencies = [
   "log",
@@ -2355,7 +2559,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  ]
  
  [[package]]
-@@ -439,6 +707,15 @@ version = "1.0.6"
+@@ -439,6 +714,15 @@ version = "1.0.6"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
  
@@ -2371,7 +2575,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "once_cell"
  version = "1.21.4"
-@@ -507,24 +784,55 @@ version = "2.3.2"
+@@ -507,24 +791,55 @@ version = "2.3.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
  
@@ -2430,7 +2634,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  ]
  
  [[package]]
-@@ -534,7 +842,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -534,7 +849,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "aeb62e0959d5a1bebc965f4d15d9e2b7cea002b6b0f5ba8cde6cc26738467100"
  dependencies = [
   "fastrand",
@@ -2461,7 +2665,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  ]
  
  [[package]]
-@@ -546,6 +876,12 @@ dependencies = [
+@@ -546,6 +883,12 @@ dependencies = [
   "siphasher",
  ]
  
@@ -2474,10 +2678,36 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "png"
  version = "0.18.1"
-@@ -585,6 +921,15 @@ dependencies = [
+@@ -576,6 +919,16 @@ version = "0.1.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
+ 
++[[package]]
++name = "pretty_assertions"
++version = "1.4.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3ae130e2f271fbc2ac3a40fb1d07180839cdbbe443c7a27e1e3c13c5cac0116d"
++dependencies = [
++ "diff",
++ "yansi",
++]
++
+ [[package]]
+ name = "proc-macro2"
+ version = "1.0.95"
+@@ -585,6 +938,24 @@ dependencies = [
   "unicode-ident",
  ]
  
++[[package]]
++name = "quick_html2md"
++version = "0.2.1"
++dependencies = [
++ "dom_query",
++ "pretty_assertions",
++ "url",
++]
++
 +[[package]]
 +name = "quick_html2md"
 +version = "0.2.1"
@@ -2490,7 +2720,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "quote"
  version = "1.0.45"
-@@ -614,12 +959,106 @@ dependencies = [
+@@ -614,12 +985,106 @@ dependencies = [
   "bitflags",
  ]
  
@@ -2532,7 +2762,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
 + "dom_query",
 + "encoding_rs",
 + "html-cleaning",
-+ "quick_html2md",
++ "quick_html2md 0.2.1 (registry+https://github.com/rust-lang/crates.io-index)",
 + "regex",
 + "serde",
 + "serde_json",
@@ -2597,7 +2827,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "serde"
  version = "1.0.229"
-@@ -650,6 +1089,34 @@ dependencies = [
+@@ -650,6 +1115,34 @@ dependencies = [
   "syn 3.0.3",
  ]
  
@@ -2632,7 +2862,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "simd-adler32"
  version = "0.3.10"
-@@ -672,6 +1139,12 @@ dependencies = [
+@@ -672,6 +1165,12 @@ dependencies = [
   "read-fonts",
  ]
  
@@ -2645,7 +2875,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "smallvec"
  version = "1.15.1"
-@@ -690,6 +1163,18 @@ version = "0.1.1"
+@@ -690,6 +1189,18 @@ version = "0.1.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
  
@@ -2664,7 +2894,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "string_cache"
  version = "0.11.0"
-@@ -698,18 +1183,30 @@ checksum = "ffa8a5dbe8b3f0bbe29d4c3225daafaeead63afdc1b65fc4c01a1384166038e6"
+@@ -698,18 +1209,30 @@ checksum = "ffa8a5dbe8b3f0bbe29d4c3225daafaeead63afdc1b65fc4c01a1384166038e6"
  dependencies = [
   "new_debug_unreachable",
   "parking_lot",
@@ -2698,7 +2928,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
   "proc-macro2",
   "quote",
  ]
-@@ -747,6 +1244,17 @@ dependencies = [
+@@ -747,6 +1270,17 @@ dependencies = [
   "syn 2.0.101",
  ]
  
@@ -2716,7 +2946,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "tendril"
  version = "0.5.0"
-@@ -757,6 +1265,26 @@ dependencies = [
+@@ -757,6 +1291,26 @@ dependencies = [
   "utf-8",
  ]
  
@@ -2743,7 +2973,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  [[package]]
  name = "tiny-skia"
  version = "0.12.0"
-@@ -830,16 +1358,137 @@ version = "1.0.4"
+@@ -830,16 +1384,137 @@ version = "1.0.4"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
  
@@ -2885,7 +3115,7 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
  ]
  
  [[package]]
-@@ -919,7 +1568,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -919,9 +1594,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "73290529dc9bc6c6155bf77fdd70ce0061f98ad387586aa3104cddab29206961"
  dependencies = [
   "log",
@@ -2893,8 +3123,16 @@ index 873b27796bce185d66842c75944296c0903037b8..994535cf8d053abfe9c1504f9296721d
 + "markup5ever 0.40.0",
  ]
  
++[[package]]
++name = "yansi"
++version = "1.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049"
++
  [[package]]
-@@ -1000,3 +1649,9 @@ dependencies = [
+ name = "yoke"
+ version = "0.8.2"
+@@ -1000,3 +1681,9 @@ dependencies = [
   "quote",
   "syn 2.0.101",
  ]
@@ -2935,28 +3173,2878 @@ index 42d88da87b50daadb5ce03620a0b12595991bc67..3d277d9265f664d28e55a90c5b0ae0fa
  extern crate lightpanda_html5ever;
  extern crate lightpanda_render;
 +extern crate lightpanda_trafilatura;
+diff --git a/src/rust/html2md/Cargo.toml b/src/rust/html2md/Cargo.toml
+new file mode 100644
+index 0000000000000000000000000000000000000000..7616a3a2515dc012b149ce2fd66191478dd8b0e6
+--- /dev/null
++++ b/src/rust/html2md/Cargo.toml
+@@ -0,0 +1,26 @@
++[package]
++name = "quick_html2md"
++version = "0.2.1"
++edition = "2021"
++rust-version = "1.75"
++authors = ["Murrough Foley"]
++description = "Fast HTML to Markdown conversion with GFM support"
++documentation = "https://docs.rs/quick_html2md"
++homepage = "https://murroughfoley.com"
++repository = "https://github.com/Murrough-Foley/quick_html2md"
++readme = "README.md"
++license = "MIT OR Apache-2.0"
++keywords = ["html", "markdown", "converter", "gfm"]
++categories = ["parser-implementations", "text-processing", "web-programming"]
++
++[features]
++default = []
++url = ["dep:url"]
++
++[dependencies]
++dom_query = "0.24"
++url = { version = "2.5", optional = true }
++
++[dev-dependencies]
++pretty_assertions = "1.4"
++url = "2.5"
+diff --git a/src/rust/html2md/LICENSE-APACHE b/src/rust/html2md/LICENSE-APACHE
+new file mode 100644
+index 0000000000000000000000000000000000000000..b1626235ecfbaffa033d764741c54f7f74269518
+--- /dev/null
++++ b/src/rust/html2md/LICENSE-APACHE
+@@ -0,0 +1,190 @@
++                              Apache License
++                        Version 2.0, January 2004
++                     http://www.apache.org/licenses/
++
++TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
++
++1. Definitions.
++
++   "License" shall mean the terms and conditions for use, reproduction,
++   and distribution as defined by Sections 1 through 9 of this document.
++
++   "Licensor" shall mean the copyright owner or entity authorized by
++   the copyright owner that is granting the License.
++
++   "Legal Entity" shall mean the union of the acting entity and all
++   other entities that control, are controlled by, or are under common
++   control with that entity. For the purposes of this definition,
++   "control" means (i) the power, direct or indirect, to cause the
++   direction or management of such entity, whether by contract or
++   otherwise, or (ii) ownership of fifty percent (50%) or more of the
++   outstanding shares, or (iii) beneficial ownership of such entity.
++
++   "You" (or "Your") shall mean an individual or Legal Entity
++   exercising permissions granted by this License.
++
++   "Source" form shall mean the preferred form for making modifications,
++   including but not limited to software source code, documentation
++   source, and configuration files.
++
++   "Object" form shall mean any form resulting from mechanical
++   transformation or translation of a Source form, including but
++   not limited to compiled object code, generated documentation,
++   and conversions to other media types.
++
++   "Work" shall mean the work of authorship, whether in Source or
++   Object form, made available under the License, as indicated by a
++   copyright notice that is included in or attached to the work
++   (an example is provided in the Appendix below).
++
++   "Derivative Works" shall mean any work, whether in Source or Object
++   form, that is based on (or derived from) the Work and for which the
++   editorial revisions, annotations, elaborations, or other modifications
++   represent, as a whole, an original work of authorship. For the purposes
++   of this License, Derivative Works shall not include works that remain
++   separable from, or merely link (or bind by name) to the interfaces of,
++   the Work and Derivative Works thereof.
++
++   "Contribution" shall mean any work of authorship, including
++   the original version of the Work and any modifications or additions
++   to that Work or Derivative Works thereof, that is intentionally
++   submitted to the Licensor for inclusion in the Work by the copyright owner
++   or by an individual or Legal Entity authorized to submit on behalf of
++   the copyright owner. For the purposes of this definition, "submitted"
++   means any form of electronic, verbal, or written communication sent
++   to the Licensor or its representatives, including but not limited to
++   communication on electronic mailing lists, source code control systems,
++   and issue tracking systems that are managed by, or on behalf of, the
++   Licensor for the purpose of discussing and improving the Work, but
++   excluding communication that is conspicuously marked or otherwise
++   designated in writing by the copyright owner as "Not a Contribution."
++
++   "Contributor" shall mean Licensor and any individual or Legal Entity
++   on behalf of whom a Contribution has been received by Licensor and
++   subsequently incorporated within the Work.
++
++2. Grant of Copyright License. Subject to the terms and conditions of
++   this License, each Contributor hereby grants to You a perpetual,
++   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++   copyright license to reproduce, prepare Derivative Works of,
++   publicly display, publicly perform, sublicense, and distribute the
++   Work and such Derivative Works in Source or Object form.
++
++3. Grant of Patent License. Subject to the terms and conditions of
++   this License, each Contributor hereby grants to You a perpetual,
++   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++   (except as stated in this section) patent license to make, have made,
++   use, offer to sell, sell, import, and otherwise transfer the Work,
++   where such license applies only to those patent claims licensable
++   by such Contributor that are necessarily infringed by their
++   Contribution(s) alone or by combination of their Contribution(s)
++   with the Work to which such Contribution(s) was submitted. If You
++   institute patent litigation against any entity (including a
++   cross-claim or counterclaim in a lawsuit) alleging that the Work
++   or a Contribution incorporated within the Work constitutes direct
++   or contributory patent infringement, then any patent licenses
++   granted to You under this License for that Work shall terminate
++   as of the date such litigation is filed.
++
++4. Redistribution. You may reproduce and distribute copies of the
++   Work or Derivative Works thereof in any medium, with or without
++   modifications, and in Source or Object form, provided that You
++   meet the following conditions:
++
++   (a) You must give any other recipients of the Work or
++       Derivative Works a copy of this License; and
++
++   (b) You must cause any modified files to carry prominent notices
++       stating that You changed the files; and
++
++   (c) You must retain, in the Source form of any Derivative Works
++       that You distribute, all copyright, patent, trademark, and
++       attribution notices from the Source form of the Work,
++       excluding those notices that do not pertain to any part of
++       the Derivative Works; and
++
++   (d) If the Work includes a "NOTICE" text file as part of its
++       distribution, then any Derivative Works that You distribute must
++       include a readable copy of the attribution notices contained
++       within such NOTICE file, excluding those notices that do not
++       pertain to any part of the Derivative Works, in at least one
++       of the following places: within a NOTICE text file distributed
++       as part of the Derivative Works; within the Source form or
++       documentation, if provided along with the Derivative Works; or,
++       within a display generated by the Derivative Works, if and
++       wherever such third-party notices normally appear. The contents
++       of the NOTICE file are for informational purposes only and
++       do not modify the License. You may add Your own attribution
++       notices within Derivative Works that You distribute, alongside
++       or as an addendum to the NOTICE text from the Work, provided
++       that such additional attribution notices cannot be construed
++       as modifying the License.
++
++   You may add Your own copyright statement to Your modifications and
++   may provide additional or different license terms and conditions
++   for use, reproduction, or distribution of Your modifications, or
++   for any such Derivative Works as a whole, provided Your use,
++   reproduction, and distribution of the Work otherwise complies with
++   the conditions stated in this License.
++
++5. Submission of Contributions. Unless You explicitly state otherwise,
++   any Contribution intentionally submitted for inclusion in the Work
++   by You to the Licensor shall be under the terms and conditions of
++   this License, without any additional terms or conditions.
++   Notwithstanding the above, nothing herein shall supersede or modify
++   the terms of any separate license agreement you may have executed
++   with Licensor regarding such Contributions.
++
++6. Trademarks. This License does not grant permission to use the trade
++   names, trademarks, service marks, or product names of the Licensor,
++   except as required for reasonable and customary use in describing the
++   origin of the Work and reproducing the content of the NOTICE file.
++
++7. Disclaimer of Warranty. Unless required by applicable law or
++   agreed to in writing, Licensor provides the Work (and each
++   Contributor provides its Contributions) on an "AS IS" BASIS,
++   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
++   implied, including, without limitation, any warranties or conditions
++   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
++   PARTICULAR PURPOSE. You are solely responsible for determining the
++   appropriateness of using or redistributing the Work and assume any
++   risks associated with Your exercise of permissions under this License.
++
++8. Limitation of Liability. In no event and under no legal theory,
++   whether in tort (including negligence), contract, or otherwise,
++   unless required by applicable law (such as deliberate and grossly
++   negligent acts) or agreed to in writing, shall any Contributor be
++   liable to You for damages, including any direct, indirect, special,
++   incidental, or consequential damages of any character arising as a
++   result of this License or out of the use or inability to use the
++   Work (including but not limited to damages for loss of goodwill,
++   work stoppage, computer failure or malfunction, or any and all
++   other commercial damages or losses), even if such Contributor
++   has been advised of the possibility of such damages.
++
++9. Accepting Warranty or Additional Liability. While redistributing
++   the Work or Derivative Works thereof, You may choose to offer,
++   and charge a fee for, acceptance of support, warranty, indemnity,
++   or other liability obligations and/or rights consistent with this
++   License. However, in accepting such obligations, You may act only
++   on Your own behalf and on Your sole responsibility, not on behalf
++   of any other Contributor, and only if You agree to indemnify,
++   defend, and hold each Contributor harmless for any liability
++   incurred by, or claims asserted against, such Contributor by reason
++   of your accepting any such warranty or additional liability.
++
++END OF TERMS AND CONDITIONS
++
++Copyright 2025-2026 Murrough Foley
++
++Licensed under the Apache License, Version 2.0 (the "License");
++you may not use this file except in compliance with the License.
++You may obtain a copy of the License at
++
++    http://www.apache.org/licenses/LICENSE-2.0
++
++Unless required by applicable law or agreed to in writing, software
++distributed under the License is distributed on an "AS IS" BASIS,
++WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++See the License for the specific language governing permissions and
++limitations under the License.
+diff --git a/src/rust/html2md/LICENSE-MIT b/src/rust/html2md/LICENSE-MIT
+new file mode 100644
+index 0000000000000000000000000000000000000000..822d2ead8b2e011bbc586e1a0e24f6ed0e5c758d
+--- /dev/null
++++ b/src/rust/html2md/LICENSE-MIT
+@@ -0,0 +1,21 @@
++MIT License
++
++Copyright (c) 2025-2026 Murrough Foley
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
+diff --git a/src/rust/html2md/README.md b/src/rust/html2md/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..233f93c651ddc736f7be2862c608e7dad147a1f3
+--- /dev/null
++++ b/src/rust/html2md/README.md
+@@ -0,0 +1,183 @@
++# quick_html2md
++
++Fast HTML to Markdown conversion with GitHub Flavored Markdown (GFM) support.
++
++## Features
++
++- **Headings**: `<h1>`-`<h6>` -> `#`-`######`
++- **Emphasis**: `<strong>`/`<b>` -> `**bold**`, `<em>`/`<i>` -> `*italic*`
++- **Strikethrough**: `<del>`/`<s>` -> `~~struck~~` (GFM)
++- **Lists**: `<ul>`/`<ol>` with proper nesting and indentation
++- **Links**: `<a href="">` -> `[text](url)`
++- **Images**: `<img>` -> `![alt](src)`
++- **Code**: `<code>` -> `` `inline` ``, `<pre><code>` -> fenced blocks with language
++- **Tables**: Full GFM table support with alignment
++- **Blockquotes**: `<blockquote>` -> `> quote`
++- **URL Resolution**: Resolve relative URLs against a base URL
++- **CommonMark Mode**: Strict CommonMark compliance option
++- **Smart Escaping**: Position-aware escaping of markdown special characters
++
++## Quick Start
++
++```rust
++use quick_html2md::html_to_markdown;
++
++let html = "<h1>Hello</h1><p>World</p>";
++let md = html_to_markdown(html);
++assert_eq!(md, "# Hello\n\nWorld\n");
++```
++
++## With Options
++
++```rust
++use quick_html2md::{html_to_markdown_with_options, MarkdownOptions};
++
++let options = MarkdownOptions::new()
++    .include_links(false)  // Strip links, keep text
++    .preserve_tables(true);
++
++let md = html_to_markdown_with_options(html, &options);
++```
++
++## URL Resolution
++
++Resolve relative URLs in links and images against a base URL:
++
++```rust
++use quick_html2md::{html_to_markdown_with_options, MarkdownOptions};
++
++let options = MarkdownOptions::new()
++    .base_url("https://example.com/docs/");
++
++let html = r#"<a href="page.html">Link</a>"#;
++let md = html_to_markdown_with_options(html, &options);
++// Output: [Link](https://example.com/docs/page.html)
++```
++
++## CommonMark Mode
++
++For strict CommonMark compliance (disables GFM extensions):
++
++```rust
++use quick_html2md::{html_to_markdown_with_options, MarkdownOptions};
++
++let options = MarkdownOptions::commonmark();
++
++let html = "<ul><li>parent<ul><li>child</li></ul></li></ul>";
++let md = html_to_markdown_with_options(html, &options);
++// Uses 4-space indentation, escapes special chars, no strikethrough/tables
++```
++
++## Nested Lists
++
++This crate properly handles nested lists, producing clean markdown output:
++
++```rust
++let html = "<ul><li>parent<ul><li>child</li></ul></li></ul>";
++let md = html_to_markdown(html);
++// Output:
++// - parent
++//   - child
++```
++
++## GFM Tables
++
++HTML tables are converted to GitHub Flavored Markdown tables with alignment support:
++
++```rust
++let html = r#"<table>
++    <tr><th align="left">Name</th><th align="right">Value</th></tr>
++    <tr><td>foo</td><td>42</td></tr>
++</table>"#;
++let md = html_to_markdown(html);
++// Output:
++// | Name | Value |
++// |:--- | ---:|
++// | foo | 42 |
++```
++
++## Code Block Language Detection
++
++The converter detects programming languages from common class naming patterns:
++
++- `language-rust` (Prism.js, Highlight.js)
++- `lang-python`
++- `highlight-javascript`
++- `sourceCode rust` (Pandoc)
++- Direct class names: `rust`, `python`, `javascript`, etc.
++
++## Image Dimension Handling
++
++In CommonMark mode, images with width/height attributes are output as HTML to preserve dimensions:
++
++```rust
++let options = MarkdownOptions::commonmark();
++let html = r#"<img src="photo.jpg" alt="Photo" width="200" height="100">"#;
++let md = html_to_markdown_with_options(html, &options);
++// Output: <img src="photo.jpg" alt="Photo" width="200" height="100" />
++```
++
++## Smart Character Escaping
++
++When `escape_special_chars(true)` is enabled, the converter uses position-aware
++escaping that only escapes characters where they would create markdown constructs:
++
++- Core characters (`\`, `` ` ``, `*`, `_`, `[`, `]`, `<`) are always escaped
++- Positional characters (`#`, `>`, `-`, `+`, `.`, `!`) are only escaped where
++  they could create headings, blockquotes, lists, or image syntax
++- Characters like `{`, `}`, `(`, `)`, `~` are **not** escaped since they don't
++  create markdown constructs in standard/GFM markdown
++
++```rust
++use quick_html2md::{html_to_markdown_with_options, MarkdownOptions};
++
++let options = MarkdownOptions::new().escape_special_chars(true);
++
++let html = "<p>Price is $10.99 and fn() { return x; }</p>";
++let md = html_to_markdown_with_options(html, &options);
++// Braces, parens, and periods are NOT escaped
++// Output: Price is $10.99 and fn() { return x; }
++```
++
++## Efficient Structural HTML Handling
++
++Empty or whitespace-only structural elements (`<div>`, `<section>`, `<nav>`, etc.)
++are collapsed rather than producing inflated output. This prevents the 3-40x size
++inflation that can occur on complex pages with deep `<div>` nesting.
++
++## Optional Features
++
++- `url` - Enable the `url` crate for more robust URL resolution
++
++```toml
++[dependencies]
++quick_html2md = { version = "0.2", features = ["url"] }
++```
++
++## Migration from html-cleaning
++
++If you were using `html_cleaning::markdown`:
++
++```rust
++// Before
++use html_cleaning::markdown::html_to_markdown;
++
++// After
++use quick_html2md::html_to_markdown;
++```
++
++The API is identical - just change the import.
++
++## Changelog
++
++### v0.2.1
++- Fixed period escaping inside headings (e.g., `### 1. Section` no longer becomes `### 1\. Section`)
++
++### v0.2.0
++- Position-aware smart escaping (only escapes where markdown constructs would be created)
++- Structural HTML handling (collapses empty `<div>` nesting)
++- Whitespace-only text node filtering
++
++## License
++
++Licensed under either of Apache License, Version 2.0 or MIT license at your option.
+diff --git a/src/rust/html2md/src/converter.rs b/src/rust/html2md/src/converter.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..92f5db6cbf26f68d3835a509cfd08891affcd2c7
+--- /dev/null
++++ b/src/rust/html2md/src/converter.rs
+@@ -0,0 +1,157 @@
++//! Core conversion logic for HTML to Markdown.
++
++use dom_query::Selection;
++
++use crate::elements::{blocks, code, headings, inline, lists, tables};
++use crate::options::MarkdownOptions;
++use crate::utils::{escape_markdown_text, get_tag_name};
++
++/// Convert a DOM node to markdown.
++///
++/// # Arguments
++/// * `sel` - The DOM selection to convert
++/// * `output` - The output string buffer
++/// * `options` - Markdown conversion options
++/// * `depth` - Current nesting depth (used for list indentation)
++pub(crate) fn convert_node(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    let tag = get_tag_name(sel);
++
++    match tag.as_str() {
++        // Headings
++        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" if options.preserve_headings => {
++            if let Some(level) = tag.chars().nth(1).and_then(|c| c.to_digit(10)) {
++                blocks::block_start(sel, output, options, depth);
++                headings::convert_heading(sel, output, options, level as usize, depth);
++            }
++        }
++
++        // Paragraphs
++        "p" => {
++            blocks::convert_paragraph(sel, output, options, depth);
++        }
++
++        // Line breaks
++        "br" => {
++            blocks::convert_br(sel, output, options, depth);
++        }
++
++        // Horizontal rules
++        "hr" => {
++            blocks::block_start(sel, output, options, depth);
++            blocks::convert_hr(output);
++        }
++
++        // Lists
++        "ul" if options.preserve_lists => {
++            blocks::block_start(sel, output, options, depth);
++            lists::convert_list(sel, output, options, false, depth);
++            output.push('\n');
++        }
++        "ol" if options.preserve_lists => {
++            blocks::block_start(sel, output, options, depth);
++            lists::convert_list(sel, output, options, true, depth);
++            output.push('\n');
++        }
++
++        // Blockquotes
++        "blockquote" if options.preserve_blockquotes => {
++            blocks::block_start(sel, output, options, depth);
++            blocks::convert_blockquote(sel, output, options, depth);
++        }
++
++        // Code
++        "pre" if options.preserve_code => {
++            blocks::block_start(sel, output, options, depth);
++            code::convert_code_block(sel, output);
++        }
++        "code" if options.preserve_code => {
++            inline::convert_inline_code(sel, output);
++        }
++
++        // Emphasis
++        "strong" | "b" if options.preserve_emphasis => {
++            inline::convert_strong(sel, output, options, depth);
++        }
++        "em" | "i" if options.preserve_emphasis => {
++            inline::convert_emphasis(sel, output, options, depth);
++        }
++
++        // Strikethrough (GFM extension - check both option and commonmark mode)
++        "del" | "s" | "strike" if options.preserve_strikethrough && !options.commonmark => {
++            inline::convert_strikethrough(sel, output, options, depth);
++        }
++
++        // Links
++        "a" if options.include_links => {
++            inline::convert_link(sel, output, options, depth);
++        }
++
++        // Images
++        "img" if options.include_images => {
++            inline::convert_image(sel, output, options);
++        }
++
++        // Tables (GFM extension - check both option and commonmark mode)
++        "table" if options.preserve_tables && !options.commonmark => {
++            blocks::block_start(sel, output, options, depth);
++            tables::convert_table(sel, output);
++            output.push('\n');
++        }
++
++        // snitchmd: a block with no Markdown form still separates its content.
++        _ if blocks::BLOCK_CONTAINERS.contains(&tag.as_str()) => {
++            blocks::block_start(sel, output, options, depth);
++            recurse_children(sel, output, options, depth);
++            blocks::block_end(sel, output, options, depth);
++        }
++
++        // Unknown elements or disabled options: recurse into children
++        _ => {
++            recurse_children(sel, output, options, depth);
++        }
++    }
++}
++
++/// Recursively process children of an element.
++/// Handles both text nodes and element nodes.
++/// Skips whitespace-only text nodes to prevent empty div inflation.
++fn recurse_children(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    if let Some(node) = sel.nodes().first() {
++        for child in node.children() {
++            if child.is_text() {
++                let text = child.text();
++                if text.trim().is_empty() {
++                    // Whitespace-only text node: emit at most a single space separator
++                    if !output.ends_with(' ') && !output.ends_with('\n') {
++                        output.push(' ');
++                    }
++                    continue;
++                }
++                // snitchmd: a list item's continuation line starts after its indent.
++                let line_start = output.is_empty()
++                    || output.trim_end_matches(' ').ends_with('\n');
++                // snitchmd: HTML collapses whitespace at a line start (after <br> or
++                // a block); kept, a newline there would end the paragraph.
++                let text = if line_start { text.trim_start() } else { &text };
++                if options.escape_special_chars {
++                    output.push_str(&escape_markdown_text(text, line_start));
++                } else {
++                    output.push_str(text);
++                }
++            } else if child.is_element() {
++                let child_sel = Selection::from(child);
++                convert_node(&child_sel, output, options, depth);
++            }
++        }
++    }
++}
+diff --git a/src/rust/html2md/src/elements/blocks.rs b/src/rust/html2md/src/elements/blocks.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8dd6ba8c88f51cd57e0d54fc681ae721e72ec904
+--- /dev/null
++++ b/src/rust/html2md/src/elements/blocks.rs
+@@ -0,0 +1,221 @@
++//! Block element conversion (paragraphs, blockquotes, hr).
++
++use dom_query::Selection;
++
++use crate::converter::convert_node;
++use crate::options::MarkdownOptions;
++
++use super::inline::convert_inline_content;
++
++/// Convert paragraph element.
++pub(crate) fn convert_paragraph(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    block_start(sel, output, options, depth);
++    convert_inline_content(sel, output, options, depth);
++    block_end(sel, output, options, depth);
++}
++
++/// snitchmd: elements that are blocks in CSS by default but have no Markdown
++/// form of their own. Their content must not run into neighbouring text.
++pub(crate) const BLOCK_CONTAINERS: &[&str] = &[
++    "address", "article", "aside", "details", "dd", "dialog", "div", "dl", "dt", "fieldset",
++    "figcaption", "figure", "footer", "form", "header", "hgroup", "main", "nav", "section",
++    "summary",
++];
++
++/// snitchmd: elements whose Markdown form is one line, so a block or line break
++/// inside them can only be a space.
++const ONE_LINE: &[&str] = &[
++    "a", "b", "code", "del", "em", "h1", "h2", "h3", "h4", "h5", "h6", "i", "s", "strike",
++    "strong", "td", "th",
++];
++
++/// snitchmd: where a break lands decides what it can be written as.
++#[derive(PartialEq)]
++enum Context {
++    /// Inside a one-line construct: a space.
++    OneLine,
++    /// Inside a list item: a hard break; the next line continues the item.
++    ListItem,
++    /// Anywhere else: a blank line between blocks.
++    Block,
++}
++
++/// The nearest ancestor of `sel` that limits how a break is written.
++fn context(sel: &Selection) -> Context {
++    let Some(node) = sel.nodes().first() else {
++        return Context::Block;
++    };
++    for ancestor in node.ancestors_it(None) {
++        let Some(name) = ancestor.node_name() else {
++            continue;
++        };
++        let name = name.to_lowercase();
++        if ONE_LINE.contains(&name.as_str()) {
++            return Context::OneLine;
++        }
++        if name == "li" {
++            return Context::ListItem;
++        }
++    }
++    Context::Block
++}
++
++/// snitchmd: separates a block from what comes before it, as its context allows.
++pub(crate) fn block_start(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    block_break(sel, output, options, depth, true);
++}
++
++/// snitchmd: separates a block from what follows it. In a one-line construct
++/// nothing is written: a space there could end up before a closing `**` or `]`.
++pub(crate) fn block_end(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    block_break(sel, output, options, depth, false);
++}
++
++fn block_break(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++    start: bool,
++) {
++    trim_hard_break(output);
++    match context(sel) {
++        Context::OneLine => {
++            // A space right after an opening `[`, `**` or `` ` `` would break it.
++            if start && !output.ends_with(['[', '*', '~', '_', '`']) {
++                push_space(output);
++            }
++        }
++        Context::ListItem => push_hard_break(output, options, depth),
++        Context::Block => {
++            let len = output.trim_end_matches(' ').len();
++            output.truncate(len);
++            if output.is_empty() || output.ends_with("\n\n") {
++                return;
++            }
++            output.push_str(if output.ends_with('\n') { "\n" } else { "\n\n" });
++        }
++    }
++}
++
++/// snitchmd: removes a hard break that ends the output, so a block never ends
++/// with a literal backslash. Returns whether one was removed.
++pub(crate) fn trim_hard_break(output: &mut String) -> bool {
++    let before_spaces = output.trim_end_matches(' ');
++    let Some(line) = before_spaces.strip_suffix('\n') else {
++        return false;
++    };
++    // An even run of backslashes is escaped text, not a break marker.
++    let backslashes = line.len() - line.trim_end_matches('\\').len();
++    if backslashes % 2 == 0 {
++        return false;
++    }
++    output.truncate(line.len() - 1);
++    true
++}
++
++fn push_space(output: &mut String) {
++    if !output.is_empty() && !output.ends_with([' ', '\n']) {
++        output.push(' ');
++    }
++}
++
++/// A backslash hard break (trailing spaces would not survive `normalize_output`).
++/// In a list item the next line is indented to stay in the item. Nothing is
++/// written at the start of a line or of a list item.
++fn push_hard_break(output: &mut String, options: &MarkdownOptions, depth: usize) {
++    let line = output.rsplit('\n').next().unwrap_or_default().trim_start();
++    // The prefix `convert_list` writes is "- " or "1. ", with the trailing space;
++    // item text such as "2" between blocks has none and keeps its breaks.
++    let ordered = line.strip_suffix(". ").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
++    if line.trim().is_empty() || line == "- " || ordered {
++        return;
++    }
++    let len = output.trim_end_matches(' ').len();
++    output.truncate(len);
++    output.push_str("\\\n");
++    output.push_str(&options.list_indent().repeat(depth + 1));
++}
++
++/// Convert blockquote element.
++/// Recursively converts nested content while prefixing each line with `> `.
++pub(crate) fn convert_blockquote(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    // Convert the blockquote content to a temporary buffer
++    let mut inner = String::new();
++
++    if let Some(node) = sel.nodes().first() {
++        for child in node.children() {
++            if child.is_text() {
++                let text = child.text();
++                let trimmed = text.trim();
++                if !trimmed.is_empty() {
++                    inner.push_str(trimmed);
++                }
++            } else if child.is_element() {
++                let child_sel = Selection::from(child);
++                convert_node(&child_sel, &mut inner, options, depth);
++            }
++        }
++    }
++
++    // Prefix each line with `> `
++    trim_hard_break(&mut inner);
++    let inner_trimmed = inner.trim();
++    if inner_trimmed.is_empty() {
++        return;
++    }
++
++    for line in inner_trimmed.lines() {
++        output.push_str("> ");
++        output.push_str(line);
++        output.push('\n');
++    }
++    output.push('\n');
++}
++
++/// Convert horizontal rule element.
++pub(crate) fn convert_hr(output: &mut String) {
++    output.push_str("\n---\n\n");
++}
++
++/// Convert line break element.
++/// snitchmd: a backslash hard break, since `normalize_output` trims the
++/// trailing two spaces; two breaks in a row end the paragraph.
++pub(crate) fn convert_br(sel: &Selection, output: &mut String, options: &MarkdownOptions, depth: usize) {
++    match context(sel) {
++        Context::OneLine => push_space(output),
++        Context::ListItem => push_hard_break(output, options, depth),
++        Context::Block => {
++            if trim_hard_break(output) {
++                output.push_str("\n\n");
++                return;
++            }
++            let len = output.trim_end_matches(' ').len();
++            output.truncate(len);
++            if output.is_empty() || output.ends_with('\n') {
++                return;
++            }
++            output.push_str("\\\n");
++        }
++    }
++}
+diff --git a/src/rust/html2md/src/elements/code.rs b/src/rust/html2md/src/elements/code.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f870a6c1865a9b0d010a41b0ef6a589168f14cfb
+--- /dev/null
++++ b/src/rust/html2md/src/elements/code.rs
+@@ -0,0 +1,72 @@
++//! Code element conversion with language detection.
++
++use dom_query::Selection;
++
++/// Known programming language names for detection.
++const KNOWN_LANGS: &[&str] = &[
++    "rust", "python", "javascript", "typescript", "go", "java", "c", "cpp", "csharp", "ruby",
++    "php", "swift", "kotlin", "sql", "bash", "shell", "json", "yaml", "xml", "html", "css",
++];
++
++/// Extract programming language from code element classes.
++/// Uses a single pass through the class list for efficiency.
++pub(crate) fn extract_language(code: &Selection) -> String {
++    let class = code.attr("class").unwrap_or_default();
++
++    let mut source_code_lang = None;
++    let mut direct_lang = None;
++
++    // Single pass through all classes
++    for cls in class.split_whitespace() {
++        // Pattern: language-{lang} (Prism.js, Highlight.js) - highest priority
++        if let Some(lang) = cls.strip_prefix("language-") {
++            return lang.to_string();
++        }
++        // Pattern: lang-{lang}
++        if let Some(lang) = cls.strip_prefix("lang-") {
++            return lang.to_string();
++        }
++        // Pattern: highlight-{lang}
++        if let Some(lang) = cls.strip_prefix("highlight-") {
++            return lang.to_string();
++        }
++
++        // Track sourceCode companion class (Pandoc pattern)
++        if cls != "sourceCode"
++            && !cls.contains('-')
++            && source_code_lang.is_none()
++            && class.contains("sourceCode")
++        {
++            source_code_lang = Some(cls.to_string());
++        }
++
++        // Track direct language class names
++        if direct_lang.is_none() && KNOWN_LANGS.contains(&cls.to_lowercase().as_str()) {
++            direct_lang = Some(cls.to_lowercase());
++        }
++    }
++
++    // Return in priority order
++    source_code_lang
++        .or(direct_lang)
++        .unwrap_or_default()
++}
++
++/// Convert code block element (pre/code).
++pub(crate) fn convert_code_block(sel: &Selection, output: &mut String) {
++    let code = sel.select("code");
++    let lang = if code.exists() {
++        extract_language(&code)
++    } else {
++        extract_language(sel)
++    };
++
++    output.push_str("```");
++    output.push_str(&lang);
++    output.push('\n');
++    output.push_str(sel.text().as_ref());
++    if !output.ends_with('\n') {
++        output.push('\n');
++    }
++    output.push_str("```\n\n");
++}
+diff --git a/src/rust/html2md/src/elements/headings.rs b/src/rust/html2md/src/elements/headings.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6121389c4975299f85bb8f09d448f514199117e7
+--- /dev/null
++++ b/src/rust/html2md/src/elements/headings.rs
+@@ -0,0 +1,30 @@
++//! Heading element conversion.
++
++use dom_query::Selection;
++
++use crate::options::MarkdownOptions;
++
++use super::inline::convert_inline_content;
++
++/// Pre-computed heading prefixes to avoid repeated allocations.
++const HEADING_PREFIXES: [&str; 7] = ["", "# ", "## ", "### ", "#### ", "##### ", "###### "];
++
++/// Convert heading element (h1-h6) to markdown.
++/// If the heading level exceeds max_heading_level, it is converted to a paragraph.
++pub(crate) fn convert_heading(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    level: usize,
++    depth: usize,
++) {
++    if level <= options.max_heading_level as usize && level < HEADING_PREFIXES.len() {
++        output.push_str(HEADING_PREFIXES[level]);
++        convert_inline_content(sel, output, options, depth);
++        output.push_str("\n\n");
++    } else {
++        // Heading level exceeds max_heading_level, convert to paragraph
++        convert_inline_content(sel, output, options, depth);
++        output.push_str("\n\n");
++    }
++}
+diff --git a/src/rust/html2md/src/elements/inline.rs b/src/rust/html2md/src/elements/inline.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8564140cbabd9e24b5819c027372c0bdd6ee877e
+--- /dev/null
++++ b/src/rust/html2md/src/elements/inline.rs
+@@ -0,0 +1,297 @@
++//! Inline element conversion (bold, italic, links, images, etc.)
++
++use dom_query::Selection;
++
++use crate::converter::convert_node;
++use crate::options::MarkdownOptions;
++use crate::utils::{escape_markdown_text, escape_url, get_tag_name, resolve_url};
++
++/// Convert inline content within an element.
++pub(crate) fn convert_inline_content(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    convert_inline_content_impl(sel, output, options, false, depth);
++}
++
++/// Convert inline content, optionally skipping nested lists.
++/// When `skip_lists` is true, skips `<ul>` and `<ol>` elements.
++pub(crate) fn convert_inline_content_impl(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    skip_lists: bool,
++    depth: usize,
++) {
++    if let Some(node) = sel.nodes().first() {
++        for child in node.children() {
++            if child.is_text() {
++                // Check if we're at true line start in the output buffer.
++                // Inside headings (### ), blockquotes (> ), etc., the line
++                // already has a prefix so positional escaping is unnecessary.
++                // snitchmd: a list item's continuation line starts after its indent.
++                let line_start = output.is_empty()
++                    || output.trim_end_matches(' ').ends_with('\n');
++                let text = child.text();
++                // snitchmd: HTML collapses whitespace at a line start (after <br> or
++                // a block); kept, a newline there would end the paragraph.
++                let text = if line_start { text.trim_start() } else { &text };
++                if options.escape_special_chars {
++                    output.push_str(&escape_markdown_text(text, line_start));
++                } else {
++                    output.push_str(text);
++                }
++            } else if child.is_element() {
++                let child_sel = Selection::from(child);
++                let tag = get_tag_name(&child_sel);
++
++                // Skip nested lists when processing list item content
++                if skip_lists && (tag == "ul" || tag == "ol") {
++                    continue;
++                }
++
++                convert_node(&child_sel, output, options, depth);
++            }
++        }
++    }
++}
++
++/// Convert strong/bold element.
++/// Returns false if the element is empty and should be skipped.
++pub(crate) fn convert_strong(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    let start_len = output.len();
++    output.push_str("**");
++    let content_start = output.len();
++    convert_inline_content(sel, output, options, depth);
++
++    // If no content was added, remove the opening marker
++    if output.len() == content_start {
++        output.truncate(start_len);
++    } else {
++        output.push_str("**");
++    }
++}
++
++/// Convert emphasis/italic element.
++/// Returns false if the element is empty and should be skipped.
++pub(crate) fn convert_emphasis(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    let start_len = output.len();
++    output.push('*');
++    let content_start = output.len();
++    convert_inline_content(sel, output, options, depth);
++
++    // If no content was added, remove the opening marker
++    if output.len() == content_start {
++        output.truncate(start_len);
++    } else {
++        output.push('*');
++    }
++}
++
++/// Convert strikethrough element (<del>, <s>, <strike>).
++pub(crate) fn convert_strikethrough(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    let start_len = output.len();
++    output.push_str("~~");
++    let content_start = output.len();
++    convert_inline_content(sel, output, options, depth);
++
++    // If no content was added, remove the opening marker
++    if output.len() == content_start {
++        output.truncate(start_len);
++    } else {
++        output.push_str("~~");
++    }
++}
++
++/// Convert link element.
++/// If href is missing or empty, outputs just the link text.
++/// Resolves relative URLs against base_url if configured.
++pub(crate) fn convert_link(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    let href = sel.attr("href").unwrap_or_default();
++
++    // If no href, just output the text content
++    if href.is_empty() {
++        convert_inline_content(sel, output, options, depth);
++        return;
++    }
++
++    // Resolve URL against base if configured
++    let resolved_url = resolve_url(&href, options);
++
++    output.push('[');
++    convert_inline_content(sel, output, options, depth);
++    output.push_str("](");
++    output.push_str(&escape_url(&resolved_url));
++    output.push(')');
++}
++
++/// Convert image element.
++/// If src is missing or empty, outputs nothing.
++/// In CommonMark mode, images with width/height fall back to HTML.
++/// Resolves relative URLs against base_url if configured.
++pub(crate) fn convert_image(sel: &Selection, output: &mut String, options: &MarkdownOptions) {
++    let src = sel.attr("src").unwrap_or_default();
++
++    // If no src, skip the image entirely
++    if src.is_empty() {
++        return;
++    }
++
++    let alt = sel.attr("alt").unwrap_or_default();
++    let width = sel.attr("width");
++    let height = sel.attr("height");
++
++    // Resolve URL against base if configured
++    let resolved_url = resolve_url(&src, options);
++
++    // In CommonMark mode (or when dimensions are specified), use HTML for images with dimensions
++    if options.commonmark && (width.is_some() || height.is_some()) {
++        // Output as HTML img tag to preserve dimensions
++        output.push_str("<img src=\"");
++        output.push_str(&resolved_url);
++        output.push('"');
++
++        if !alt.is_empty() {
++            output.push_str(" alt=\"");
++            output.push_str(&escape_html_attr(&alt));
++            output.push('"');
++        }
++
++        if let Some(w) = width {
++            output.push_str(" width=\"");
++            output.push_str(&escape_html_attr(&w));
++            output.push('"');
++        }
++
++        if let Some(h) = height {
++            output.push_str(" height=\"");
++            output.push_str(&escape_html_attr(&h));
++            output.push('"');
++        }
++
++        output.push_str(" />");
++    } else {
++        // Standard markdown image syntax
++        output.push_str("![");
++        output.push_str(&alt);
++        output.push_str("](");
++        output.push_str(&escape_url(&resolved_url));
++        output.push(')');
++    }
++}
++
++/// Escape characters for HTML attribute values.
++fn escape_html_attr(s: &str) -> String {
++    s.replace('&', "&amp;")
++        .replace('"', "&quot;")
++        .replace('<', "&lt;")
++        .replace('>', "&gt;")
++}
++
++/// Convert inline code element.
++/// Handles backticks in content by using appropriate delimiter.
++pub(crate) fn convert_inline_code(sel: &Selection, output: &mut String) {
++    let text = sel.text();
++    let content = text.as_ref();
++
++    if content.is_empty() {
++        return;
++    }
++
++    // Count maximum consecutive backticks in content
++    let max_backticks = count_max_consecutive_backticks(content);
++
++    if max_backticks == 0 {
++        // No backticks in content, use single backtick delimiters
++        output.push('`');
++        output.push_str(content);
++        output.push('`');
++    } else {
++        // Use one more backtick than the maximum found
++        let delimiter = "`".repeat(max_backticks + 1);
++
++        output.push_str(&delimiter);
++
++        // Add space padding if content starts or ends with backtick
++        let needs_leading_space = content.starts_with('`');
++        let needs_trailing_space = content.ends_with('`');
++
++        if needs_leading_space {
++            output.push(' ');
++        }
++        output.push_str(content);
++        if needs_trailing_space {
++            output.push(' ');
++        }
++
++        output.push_str(&delimiter);
++    }
++}
++
++/// Count the maximum number of consecutive backticks in a string.
++fn count_max_consecutive_backticks(s: &str) -> usize {
++    let mut max_count = 0;
++    let mut current_count = 0;
++
++    for c in s.chars() {
++        if c == '`' {
++            current_count += 1;
++            max_count = max_count.max(current_count);
++        } else {
++            current_count = 0;
++        }
++    }
++
++    max_count
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn test_count_max_consecutive_backticks() {
++        assert_eq!(count_max_consecutive_backticks("hello"), 0);
++        assert_eq!(count_max_consecutive_backticks("hel`lo"), 1);
++        assert_eq!(count_max_consecutive_backticks("hel``lo"), 2);
++        assert_eq!(count_max_consecutive_backticks("`a`b``c"), 2);
++        assert_eq!(count_max_consecutive_backticks("```"), 3);
++    }
++
++    #[test]
++    fn test_escape_html_attr() {
++        assert_eq!(escape_html_attr("hello"), "hello");
++        assert_eq!(escape_html_attr("a & b"), "a &amp; b");
++        assert_eq!(escape_html_attr("a \"quoted\""), "a &quot;quoted&quot;");
++        assert_eq!(escape_html_attr("<tag>"), "&lt;tag&gt;");
++    }
++
++    #[test]
++    fn test_escape_markdown_text() {
++        assert_eq!(escape_markdown_text("hello", true), "hello");
++        assert_eq!(escape_markdown_text("*bold*", true), r"\*bold\*");
++        assert_eq!(escape_markdown_text("[link]", true), r"\[link\]");
++    }
++}
+diff --git a/src/rust/html2md/src/elements/lists.rs b/src/rust/html2md/src/elements/lists.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..0e9da29818c3671c8b70046351bbec08a8ad582e
+--- /dev/null
++++ b/src/rust/html2md/src/elements/lists.rs
+@@ -0,0 +1,66 @@
++//! List element conversion with proper nested list handling.
++
++use std::fmt::Write;
++
++use dom_query::Selection;
++
++use crate::options::MarkdownOptions;
++use crate::utils::get_tag_name;
++
++use super::inline::convert_inline_content_impl;
++
++/// Convert list element (ul/ol) to markdown.
++pub(crate) fn convert_list(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    ordered: bool,
++    depth: usize,
++) {
++    let indent_str = options.list_indent();
++    let indent = indent_str.repeat(depth);
++    let mut index = 1;
++
++    for node in sel.children().nodes() {
++        let child = Selection::from(*node);
++        let tag = get_tag_name(&child);
++
++        if tag == "li" {
++            output.push_str(&indent);
++            if ordered {
++                let _ = write!(output, "{index}. ");
++                index += 1;
++            } else {
++                output.push_str("- ");
++            }
++
++            // Convert list item content, excluding nested lists
++            convert_li_content(&child, output, options, depth);
++            // snitchmd: a break left by the item's last block must not end it.
++            super::blocks::trim_hard_break(output);
++            let len = output.trim_end().len();
++            output.truncate(len);
++            output.push('\n');
++
++            // Handle nested lists (these were excluded from inline content)
++            for nested in child.children().nodes() {
++                let nested_sel = Selection::from(*nested);
++                let nested_tag = get_tag_name(&nested_sel);
++                if nested_tag == "ul" || nested_tag == "ol" {
++                    convert_list(&nested_sel, output, options, nested_tag == "ol", depth + 1);
++                }
++            }
++        }
++    }
++}
++
++/// Convert list item content, excluding nested lists.
++fn convert_li_content(
++    li: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++) {
++    // Use the skip_lists variant to exclude nested ul/ol elements
++    convert_inline_content_impl(li, output, options, true, depth);
++}
+diff --git a/src/rust/html2md/src/elements/mod.rs b/src/rust/html2md/src/elements/mod.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..60309151bc46c58d746587fed6d5cb3e52351a02
+--- /dev/null
++++ b/src/rust/html2md/src/elements/mod.rs
+@@ -0,0 +1,8 @@
++//! Element conversion modules.
++
++pub(crate) mod blocks;
++pub(crate) mod code;
++pub(crate) mod headings;
++pub(crate) mod inline;
++pub(crate) mod lists;
++pub(crate) mod tables;
+diff --git a/src/rust/html2md/src/elements/tables.rs b/src/rust/html2md/src/elements/tables.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..eea6ef86d3ccad09340d2358c8f56becdbb35746
+--- /dev/null
++++ b/src/rust/html2md/src/elements/tables.rs
+@@ -0,0 +1,167 @@
++//! GFM table conversion.
++
++use dom_query::Selection;
++
++/// Minimum column width for table cells.
++const MIN_COLUMN_WIDTH: usize = 3;
++
++/// Column alignment.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum Alignment {
++    None,
++    Left,
++    Center,
++    Right,
++}
++
++impl Alignment {
++    /// Parse alignment from HTML align attribute.
++    pub fn from_attr(s: &str) -> Self {
++        match s.to_lowercase().as_str() {
++            "left" => Self::Left,
++            "center" => Self::Center,
++            "right" => Self::Right,
++            _ => Self::None,
++        }
++    }
++
++    /// Generate separator string for this alignment.
++    pub fn separator(&self, width: usize) -> String {
++        let w = width.max(MIN_COLUMN_WIDTH);
++        match self {
++            Self::Left => format!(":{}", "-".repeat(w - 1)),
++            Self::Center => format!(":{}:", "-".repeat(w.saturating_sub(2))),
++            Self::Right => format!("{}:", "-".repeat(w - 1)),
++            Self::None => "-".repeat(w),
++        }
++    }
++}
++
++/// Convert HTML table to GFM markdown table.
++pub(crate) fn convert_table(table: &Selection, output: &mut String) {
++    let mut rows: Vec<Vec<String>> = Vec::new();
++    let mut alignments: Vec<Alignment> = Vec::new();
++
++    // Extract header from <thead> if present
++    let thead = table.select("thead tr");
++    if thead.exists() {
++        for tr in thead.iter() {
++            let mut row = Vec::new();
++            for th in tr.select("th").iter() {
++                let text = th.text().trim().to_string();
++                let align = th
++                    .attr("align")
++                    .map(|a| Alignment::from_attr(&a))
++                    .unwrap_or(Alignment::None);
++                alignments.push(align);
++                // Escape pipe characters in header cells
++                row.push(escape_pipe(&text));
++            }
++            if !row.is_empty() {
++                rows.push(row);
++            }
++        }
++    }
++
++    // Extract body rows
++    let tbody_rows = table.select("tbody tr, table > tr");
++    for tr in tbody_rows.iter() {
++        let mut row = Vec::new();
++        let cells = tr.select("td, th");
++        for (i, cell) in cells.iter().enumerate() {
++            let text = cell.text().trim().to_string();
++
++            // Capture alignment from first data row if no header
++            if rows.is_empty() || (rows.len() == 1 && i >= alignments.len()) {
++                let align = cell
++                    .attr("align")
++                    .map(|a| Alignment::from_attr(&a))
++                    .unwrap_or(Alignment::None);
++                if i >= alignments.len() {
++                    alignments.push(align);
++                }
++            }
++
++            row.push(escape_pipe(&text));
++        }
++        if !row.is_empty() {
++            rows.push(row);
++        }
++    }
++
++    if rows.is_empty() {
++        return;
++    }
++
++    // Calculate column widths
++    let col_count = rows.iter().map(|r| r.len()).max().unwrap_or(0);
++    let mut widths: Vec<usize> = vec![MIN_COLUMN_WIDTH; col_count];
++
++    for row in &rows {
++        for (i, cell) in row.iter().enumerate() {
++            if i < widths.len() {
++                widths[i] = widths[i].max(cell.chars().count());
++            }
++        }
++    }
++
++    // Ensure alignments vector matches column count
++    while alignments.len() < col_count {
++        alignments.push(Alignment::None);
++    }
++
++    // Build output
++    for (row_idx, row) in rows.iter().enumerate() {
++        output.push('|');
++        for (col_idx, cell) in row.iter().enumerate() {
++            let width = widths.get(col_idx).copied().unwrap_or(MIN_COLUMN_WIDTH);
++            output.push(' ');
++            output.push_str(&pad_cell(cell, width, alignments[col_idx]));
++            output.push_str(" |");
++        }
++        // Pad missing cells
++        for col_idx in row.len()..col_count {
++            let width = widths.get(col_idx).copied().unwrap_or(MIN_COLUMN_WIDTH);
++            output.push(' ');
++            output.push_str(&" ".repeat(width));
++            output.push_str(" |");
++        }
++        output.push('\n');
++
++        // Add separator after first row (header)
++        if row_idx == 0 {
++            output.push('|');
++            for (col_idx, alignment) in alignments.iter().enumerate().take(col_count) {
++                let width = widths.get(col_idx).copied().unwrap_or(MIN_COLUMN_WIDTH);
++                output.push(' ');
++                output.push_str(&alignment.separator(width));
++                output.push_str(" |");
++            }
++            output.push('\n');
++        }
++    }
++}
++
++/// Escape pipe characters in table cell content.
++fn escape_pipe(text: &str) -> String {
++    text.replace('|', r"\|")
++}
++
++/// Pad cell content to specified width based on alignment.
++fn pad_cell(text: &str, width: usize, align: Alignment) -> String {
++    let len = text.chars().count();
++    if len >= width {
++        return text.to_string();
++    }
++
++    let padding = width - len;
++    match align {
++        Alignment::Right => format!("{}{}", " ".repeat(padding), text),
++        Alignment::Center => {
++            let left = padding / 2;
++            let right = padding - left;
++            format!("{}{}{}", " ".repeat(left), text, " ".repeat(right))
++        }
++        _ => format!("{}{}", text, " ".repeat(padding)),
++    }
++}
+diff --git a/src/rust/html2md/src/lib.rs b/src/rust/html2md/src/lib.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d14cc21b9c5bf0da427fdb33844c3dfd39d92fe2
+--- /dev/null
++++ b/src/rust/html2md/src/lib.rs
+@@ -0,0 +1,877 @@
++//! Fast HTML to Markdown conversion with GFM support.
++//!
++//! # Features
++//!
++//! - **Headings**: `<h1>`-`<h6>` -> `#`-`######`
++//! - **Emphasis**: `<strong>`/`<b>` -> `**bold**`, `<em>`/`<i>` -> `*italic*`
++//! - **Strikethrough**: `<del>`/`<s>` -> `~~struck~~`
++//! - **Lists**: `<ul>`/`<ol>` with proper nesting and indentation
++//! - **Links**: `<a href="">` -> `[text](url)`
++//! - **Images**: `<img>` -> `![alt](src)`
++//! - **Code**: `<code>` -> `` `inline` ``, `<pre><code>` -> fenced blocks with language
++//! - **Tables**: Full GFM table support with alignment
++//! - **Blockquotes**: `<blockquote>` -> `> quote`
++//!
++//! # Quick Start
++//!
++//! ```
++//! use quick_html2md::html_to_markdown;
++//!
++//! let html = "<h1>Hello</h1><p>World</p>";
++//! let md = html_to_markdown(html);
++//! assert!(md.contains("# Hello"));
++//! assert!(md.contains("World"));
++//! ```
++//!
++//! # With Options
++//!
++//! ```
++//! use quick_html2md::{html_to_markdown_with_options, MarkdownOptions};
++//!
++//! let options = MarkdownOptions::new()
++//!     .include_links(false)
++//!     .preserve_tables(true);
++//!
++//! let html = "<p><a href='url'>link</a></p>";
++//! let md = html_to_markdown_with_options(html, &options);
++//! ```
++
++mod converter;
++mod elements;
++pub mod options;
++mod utils;
++
++pub use options::MarkdownOptions;
++
++use dom_query::{Document, Selection};
++
++use converter::convert_node;
++use utils::normalize_output;
++
++/// Convert HTML document to Markdown.
++///
++/// Uses default options.
++///
++/// # Example
++///
++/// ```
++/// use quick_html2md::to_markdown;
++/// use dom_query::Document;
++///
++/// let doc = Document::from("<h1>Title</h1><p>Content</p>");
++/// let md = to_markdown(&doc);
++/// assert!(md.contains("# Title"));
++/// ```
++#[must_use]
++pub fn to_markdown(doc: &Document) -> String {
++    to_markdown_with_options(doc, &MarkdownOptions::new())
++}
++
++/// Convert HTML document to Markdown with options.
++#[must_use]
++pub fn to_markdown_with_options(doc: &Document, options: &MarkdownOptions) -> String {
++    let mut output = String::new();
++    let body = doc.select("body");
++
++    if body.exists() {
++        for node in body.children().nodes() {
++            let sel = Selection::from(*node);
++            convert_node(&sel, &mut output, options, 0);
++        }
++    } else {
++        // No body, process root
++        for node in doc.select("*").first().children().nodes() {
++            let sel = Selection::from(*node);
++            convert_node(&sel, &mut output, options, 0);
++        }
++    }
++
++    // snitchmd: a break left by the last block must not end the document.
++    elements::blocks::trim_hard_break(&mut output);
++    normalize_output(&output)
++}
++
++/// Convert HTML element to Markdown.
++#[must_use]
++pub fn element_to_markdown(element: &Selection) -> String {
++    element_to_markdown_with_options(element, &MarkdownOptions::new())
++}
++
++/// Convert HTML element to Markdown with options.
++#[must_use]
++pub fn element_to_markdown_with_options(element: &Selection, options: &MarkdownOptions) -> String {
++    let mut output = String::new();
++    convert_node(element, &mut output, options, 0);
++    elements::blocks::trim_hard_break(&mut output);
++    normalize_output(&output)
++}
++
++/// Convert HTML string to Markdown.
++///
++/// # Example
++///
++/// ```
++/// use quick_html2md::html_to_markdown;
++///
++/// let md = html_to_markdown("<h1>Title</h1><p>Content</p>");
++/// assert!(md.contains("# Title"));
++/// assert!(md.contains("Content"));
++/// ```
++#[must_use]
++pub fn html_to_markdown(html: &str) -> String {
++    let doc = Document::from(html);
++    to_markdown(&doc)
++}
++
++/// Convert HTML string to Markdown with options.
++#[must_use]
++pub fn html_to_markdown_with_options(html: &str, options: &MarkdownOptions) -> String {
++    let doc = Document::from(html);
++    to_markdown_with_options(&doc, options)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use pretty_assertions::assert_eq;
++
++    // ==================== Basic Element Tests ====================
++
++    #[test]
++    fn test_heading_conversion() {
++        let md = html_to_markdown("<h1>Title</h1><h2>Subtitle</h2>");
++        assert_eq!(md, "# Title\n\n## Subtitle\n");
++    }
++
++    #[test]
++    fn test_all_heading_levels() {
++        let html = "<h1>H1</h1><h2>H2</h2><h3>H3</h3><h4>H4</h4><h5>H5</h5><h6>H6</h6>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("# H1"));
++        assert!(md.contains("## H2"));
++        assert!(md.contains("### H3"));
++        assert!(md.contains("#### H4"));
++        assert!(md.contains("##### H5"));
++        assert!(md.contains("###### H6"));
++    }
++
++    #[test]
++    fn test_paragraph() {
++        let md = html_to_markdown("<p>Hello world</p>");
++        assert_eq!(md, "Hello world\n");
++    }
++
++    #[test]
++    fn test_bold_and_italic() {
++        let md = html_to_markdown("<p><strong>bold</strong> and <em>italic</em></p>");
++        assert_eq!(md, "**bold** and *italic*\n");
++    }
++
++    #[test]
++    fn test_strikethrough() {
++        let md = html_to_markdown("<p><del>deleted</del> and <s>struck</s></p>");
++        assert_eq!(md, "~~deleted~~ and ~~struck~~\n");
++    }
++
++    #[test]
++    fn test_links() {
++        let md = html_to_markdown(r#"<a href="https://example.com">Link</a>"#);
++        assert_eq!(md, "[Link](https://example.com)\n");
++    }
++
++    #[test]
++    fn test_unordered_list() {
++        let md = html_to_markdown("<ul><li>One</li><li>Two</li></ul>");
++        assert_eq!(md, "- One\n- Two\n");
++    }
++
++    #[test]
++    fn test_ordered_list() {
++        let md = html_to_markdown("<ol><li>First</li><li>Second</li></ol>");
++        assert_eq!(md, "1. First\n2. Second\n");
++    }
++
++    #[test]
++    fn test_code_block() {
++        let md = html_to_markdown("<pre><code>fn main() {}</code></pre>");
++        assert!(md.contains("```"));
++        assert!(md.contains("fn main()"));
++    }
++
++    #[test]
++    fn test_blockquote() {
++        let md = html_to_markdown("<blockquote>Quote text</blockquote>");
++        assert_eq!(md, "> Quote text\n");
++    }
++
++    // ==================== Nested List Tests ====================
++
++    #[test]
++    fn test_nested_unordered_list() {
++        let html = "<ul><li>parent<ul><li>child</li></ul></li></ul>";
++        let md = html_to_markdown(html);
++        assert_eq!(md, "- parent\n  - child\n");
++    }
++
++    #[test]
++    fn test_deeply_nested_list() {
++        let html = "<ul><li>L1<ul><li>L2<ul><li>L3</li></ul></li></ul></li></ul>";
++        let md = html_to_markdown(html);
++        assert_eq!(md, "- L1\n  - L2\n    - L3\n");
++    }
++
++    #[test]
++    fn test_siblings_with_nested_children() {
++        let html = "<ul><li>A<ul><li>A1</li></ul></li><li>B<ul><li>B1</li></ul></li></ul>";
++        let md = html_to_markdown(html);
++        // Each item should appear exactly once
++        assert_eq!(md.matches("A1").count(), 1);
++        assert_eq!(md.matches("B1").count(), 1);
++        assert_eq!(md, "- A\n  - A1\n- B\n  - B1\n");
++    }
++
++    #[test]
++    fn test_nested_ordered_list() {
++        let html = "<ol><li>first<ol><li>nested</li></ol></li><li>second</li></ol>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("1. first"));
++        assert!(md.contains("  1. nested"));
++        assert!(md.contains("2. second"));
++    }
++
++    #[test]
++    fn test_mixed_nested_lists() {
++        let html = "<ul><li>bullet<ol><li>num 1</li><li>num 2</li></ol></li></ul>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("- bullet"));
++        assert!(md.contains("  1. num 1"));
++        assert!(md.contains("  2. num 2"));
++    }
++
++    #[test]
++    fn test_text_after_nested_list() {
++        let html = "<ul><li>before<ul><li>nested</li></ul>after</li></ul>";
++        let md = html_to_markdown(html);
++        // "after" should appear once
++        assert_eq!(md.matches("after").count(), 1);
++    }
++
++    // ==================== Table Tests ====================
++
++    #[test]
++    fn test_simple_table() {
++        let html = "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("| A"));
++        assert!(md.contains("| B"));
++        assert!(md.contains("---"));
++        assert!(md.contains("| 1"));
++        assert!(md.contains("| 2"));
++    }
++
++    #[test]
++    fn test_table_with_pipes_in_content() {
++        let html = "<table><tr><th>Cmd</th></tr><tr><td>a | b</td></tr></table>";
++        let md = html_to_markdown(html);
++        assert!(md.contains(r"a \| b"));
++    }
++
++    #[test]
++    fn test_table_header_with_pipes() {
++        let html = "<table><thead><tr><th>A | B</th></tr></thead><tr><td>1</td></tr></table>";
++        let md = html_to_markdown(html);
++        assert!(md.contains(r"A \| B"));
++    }
++
++    #[test]
++    fn test_empty_table() {
++        let html = "<table></table>";
++        let md = html_to_markdown(html);
++        assert!(!md.contains("|"));
++    }
++
++    // ==================== Code Language Detection Tests ====================
++
++    #[test]
++    fn test_language_prism() {
++        let html = r#"<pre><code class="language-rust">fn main() {}</code></pre>"#;
++        let md = html_to_markdown(html);
++        assert!(md.contains("```rust"));
++    }
++
++    #[test]
++    fn test_language_highlight() {
++        let html = r#"<pre><code class="highlight-python">print()</code></pre>"#;
++        let md = html_to_markdown(html);
++        assert!(md.contains("```python"));
++    }
++
++    #[test]
++    fn test_language_pandoc() {
++        let html = r#"<pre><code class="sourceCode javascript">const x = 1;</code></pre>"#;
++        let md = html_to_markdown(html);
++        assert!(md.contains("```javascript"));
++    }
++
++    #[test]
++    fn test_language_direct_class() {
++        let html = r#"<pre><code class="rust">fn main() {}</code></pre>"#;
++        let md = html_to_markdown(html);
++        assert!(md.contains("```rust"));
++    }
++
++    // ==================== Edge Case Tests ====================
++
++    #[test]
++    fn test_empty_input() {
++        let md = html_to_markdown("");
++        assert_eq!(md, "");
++    }
++
++    #[test]
++    fn test_whitespace_only_input() {
++        let md = html_to_markdown("   \n\t  ");
++        assert_eq!(md, "");
++    }
++
++    #[test]
++    fn test_backticks_in_inline_code() {
++        let html = "<code>x `y` z</code>";
++        let md = html_to_markdown(html);
++        // Should use double backticks to escape
++        assert!(md.contains("``"));
++        assert!(md.contains("x `y` z"));
++    }
++
++    #[test]
++    fn test_multiple_backticks_in_inline_code() {
++        let html = "<code>a ``b`` c</code>";
++        let md = html_to_markdown(html);
++        // Should use triple backticks
++        assert!(md.contains("```"));
++    }
++
++    #[test]
++    fn test_parentheses_in_url() {
++        let html = r#"<a href="https://en.wikipedia.org/wiki/Foo_(bar)">Link</a>"#;
++        let md = html_to_markdown(html);
++        assert!(md.contains("%28"));
++        assert!(md.contains("%29"));
++        assert!(!md.contains("Foo_(bar)"));
++    }
++
++    #[test]
++    fn test_empty_link_no_href() {
++        let html = "<a>just text</a>";
++        let md = html_to_markdown(html);
++        assert_eq!(md, "just text\n");
++        assert!(!md.contains("["));
++    }
++
++    #[test]
++    fn test_empty_image_no_src() {
++        let html = "<p>before<img>after</p>";
++        let md = html_to_markdown(html);
++        assert!(!md.contains("![")); // No image markup
++        assert!(md.contains("beforeafter"));
++    }
++
++    #[test]
++    fn test_empty_emphasis() {
++        let html = "<p>a<strong></strong>b<em></em>c</p>";
++        let md = html_to_markdown(html);
++        // Empty emphasis should be skipped
++        assert!(!md.contains("****"));
++        assert!(!md.contains("**"));
++        assert_eq!(md, "abc\n");
++    }
++
++    #[test]
++    fn test_nested_blockquote() {
++        let html = "<blockquote><blockquote>nested quote</blockquote></blockquote>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("> > nested quote"));
++    }
++
++    #[test]
++    fn test_blockquote_with_formatting() {
++        let html = "<blockquote><p><strong>bold</strong> text</p></blockquote>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("> **bold** text"));
++    }
++
++    #[test]
++    fn test_max_heading_level() {
++        let options = MarkdownOptions::new().max_heading_level(2);
++        let html = "<h1>H1</h1><h2>H2</h2><h3>H3</h3>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains("# H1"));
++        assert!(md.contains("## H2"));
++        // H3 should be converted to paragraph (no ### prefix)
++        assert!(!md.contains("### H3"));
++        assert!(md.contains("H3"));
++    }
++
++    #[test]
++    fn test_unicode_content() {
++        let html = "<p>Hello 世界 🌍 مرحبا</p>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("世界"));
++        assert!(md.contains("🌍"));
++        assert!(md.contains("مرحبا"));
++    }
++
++    #[test]
++    fn test_html_entities() {
++        let html = "<p>&amp; &lt; &gt; &quot;</p>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("&"));
++        assert!(md.contains("<"));
++        assert!(md.contains(">"));
++    }
++
++    #[test]
++    fn test_all_options_disabled() {
++        let options = MarkdownOptions::new()
++            .preserve_headings(false)
++            .include_links(false)
++            .include_images(false)
++            .preserve_emphasis(false)
++            .preserve_strikethrough(false)
++            .preserve_lists(false)
++            .preserve_code(false)
++            .preserve_blockquotes(false)
++            .preserve_tables(false);
++
++        let html = "<h1>Title</h1><p><strong>bold</strong></p><a href='#'>link</a>";
++        let md = html_to_markdown_with_options(html, &options);
++
++        // Should just contain text, no markdown formatting
++        assert!(!md.contains("#"));
++        assert!(!md.contains("**"));
++        assert!(!md.contains("["));
++        assert!(md.contains("Title"));
++        assert!(md.contains("bold"));
++        assert!(md.contains("link"));
++    }
++
++    // ==================== Builder Pattern Tests ====================
++
++    #[test]
++    fn test_options_builder() {
++        let options = MarkdownOptions::new()
++            .preserve_headings(false)
++            .include_links(false)
++            .max_heading_level(3);
++
++        assert!(!options.preserve_headings);
++        assert!(!options.include_links);
++        assert_eq!(options.max_heading_level, 3);
++    }
++
++    #[test]
++    fn test_max_heading_level_clamping() {
++        let options = MarkdownOptions::new().max_heading_level(10);
++        assert_eq!(options.max_heading_level, 6);
++
++        let options = MarkdownOptions::new().max_heading_level(0);
++        assert_eq!(options.max_heading_level, 1);
++    }
++
++    // ==================== URL Resolution Tests ====================
++
++    #[test]
++    fn test_url_resolution_relative_path() {
++        let options = MarkdownOptions::new().base_url("https://example.com/docs/page.html");
++        let html = r#"<a href="images/logo.png">Logo</a>"#;
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains("https://example.com/docs/images/logo.png"));
++    }
++
++    #[test]
++    fn test_url_resolution_absolute_path() {
++        let options = MarkdownOptions::new().base_url("https://example.com/docs/page.html");
++        let html = r#"<a href="/assets/style.css">Style</a>"#;
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains("https://example.com/assets/style.css"));
++    }
++
++    #[test]
++    fn test_url_resolution_already_absolute() {
++        let options = MarkdownOptions::new().base_url("https://example.com");
++        let html = r#"<a href="https://other.com/page">Link</a>"#;
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains("https://other.com/page"));
++    }
++
++    #[test]
++    fn test_url_resolution_image() {
++        let options = MarkdownOptions::new().base_url("https://example.com/docs/");
++        let html = r#"<img src="img/photo.jpg" alt="Photo">"#;
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains("https://example.com/docs/img/photo.jpg"));
++    }
++
++    // ==================== CommonMark Mode Tests ====================
++
++    #[test]
++    fn test_commonmark_mode_list_indentation() {
++        let options = MarkdownOptions::commonmark();
++        let html = "<ul><li>parent<ul><li>child</li></ul></li></ul>";
++        let md = html_to_markdown_with_options(html, &options);
++        // CommonMark uses 4-space indentation
++        assert!(md.contains("    - child"));
++    }
++
++    #[test]
++    fn test_commonmark_mode_no_strikethrough() {
++        let options = MarkdownOptions::commonmark();
++        let html = "<p><del>deleted</del></p>";
++        let md = html_to_markdown_with_options(html, &options);
++        // Strikethrough is GFM extension, should be disabled
++        assert!(!md.contains("~~"));
++        assert!(md.contains("deleted"));
++    }
++
++    #[test]
++    fn test_commonmark_mode_no_tables() {
++        let options = MarkdownOptions::commonmark();
++        let html = "<table><tr><th>A</th></tr><tr><td>1</td></tr></table>";
++        let md = html_to_markdown_with_options(html, &options);
++        // Tables are GFM extension, should be disabled
++        assert!(!md.contains("|"));
++        assert!(md.contains("A"));
++        assert!(md.contains("1"));
++    }
++
++    #[test]
++    fn test_gfm_mode_strikethrough() {
++        let options = MarkdownOptions::new(); // GFM mode by default
++        let html = "<p><del>deleted</del></p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains("~~deleted~~"));
++    }
++
++    // ==================== Markdown Escaping Tests ====================
++
++    #[test]
++    fn test_escape_special_chars_enabled() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>Hello *world* and _underscores_</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains(r"\*world\*"));
++        assert!(md.contains(r"\_underscores\_"));
++    }
++
++    #[test]
++    fn test_escape_special_chars_disabled() {
++        let options = MarkdownOptions::new().escape_special_chars(false);
++        let html = "<p>Hello *world*</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        // Should not escape
++        assert!(md.contains("*world*"));
++        assert!(!md.contains(r"\*"));
++    }
++
++    #[test]
++    fn test_commonmark_escapes_by_default() {
++        let options = MarkdownOptions::commonmark();
++        let html = "<p>Use [brackets] carefully</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains(r"\[brackets\]"));
++    }
++
++    #[test]
++    fn test_escape_positional_chars_not_at_line_start() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        // # > - + should NOT be escaped mid-line
++        let html = "<p>Price is $10.99 and 5+3=8 and C++ rocks</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains("$10.99"), "period should not be escaped mid-line");
++        assert!(md.contains("5+3=8"), "plus should not be escaped mid-line");
++        assert!(md.contains("C++"), "plus should not be escaped mid-line");
++    }
++
++    #[test]
++    fn test_escape_no_unnecessary_braces() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>fn() { return x; }</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(
++            md.contains("{ return x; }"),
++            "braces should not be escaped: {md}"
++        );
++    }
++
++    #[test]
++    fn test_numbered_heading_no_escape() {
++        let html = "<h3>1. First section</h3>";
++        let md = html_to_markdown(html);
++        assert_eq!(md, "### 1. First section\n");
++    }
++
++    #[test]
++    fn test_numbered_heading_with_subheadings() {
++        let html = "<h2>Section 1. Introduction</h2><h3>1.1. Background</h3>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("## Section 1. Introduction"), "got: {md}");
++        assert!(md.contains("### 1.1. Background"), "got: {md}");
++    }
++
++    #[test]
++    fn test_numbered_list_still_escaped_in_text() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>1. This could be a list</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains("1\\."), "1. in plain text should be escaped: {md}");
++    }
++
++    #[test]
++    fn test_escape_heading_at_line_start() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        // Text that starts with # should be escaped (it's at paragraph start = line start)
++        let html = "<p># not a heading</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains(r"\#"), "# at line start should be escaped");
++    }
++
++    #[test]
++    fn test_escape_blockquote_at_line_start() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>> not a blockquote</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(
++            md.contains(r"\>"),
++            "> at line start should be escaped: {md}"
++        );
++    }
++
++    #[test]
++    fn test_escape_list_marker_at_line_start() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>- not a list item</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(
++            md.contains(r"\-"),
++            "- at line start + space should be escaped: {md}"
++        );
++    }
++
++    #[test]
++    fn test_escape_ordered_list_at_line_start() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>1. not an ordered list</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(
++            md.contains(r"1\."),
++            "1. at line start should be escaped: {md}"
++        );
++    }
++
++    #[test]
++    fn test_escape_image_syntax() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>Use ![alt](url) for images</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(
++            md.contains(r"\!"),
++            "! before [ should be escaped: {md}"
++        );
++    }
++
++    #[test]
++    fn test_escape_backtick_in_text() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>Use `code` backticks</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(
++            md.contains(r"\`"),
++            "backticks should be escaped: {md}"
++        );
++    }
++
++    #[test]
++    fn test_escape_angle_bracket() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>a &lt; b and c &gt; d</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(md.contains(r"\<"), "< should be escaped: {md}");
++        // > mid-line should NOT be escaped (only at line start)
++        assert!(
++            !md.contains(r"\>") || md.starts_with(r"\>"),
++            "> mid-line should not be escaped: {md}"
++        );
++    }
++
++    #[test]
++    fn test_escape_dash_midline_not_escaped() {
++        let options = MarkdownOptions::new().escape_special_chars(true);
++        let html = "<p>well-known and state-of-the-art</p>";
++        let md = html_to_markdown_with_options(html, &options);
++        assert!(
++            md.contains("well-known"),
++            "hyphens mid-line should not be escaped: {md}"
++        );
++    }
++
++    // ==================== Image Dimension Handling Tests ====================
++
++    #[test]
++    fn test_image_with_dimensions_commonmark() {
++        let options = MarkdownOptions::commonmark();
++        let html = r#"<img src="photo.jpg" alt="Photo" width="200" height="100">"#;
++        let md = html_to_markdown_with_options(html, &options);
++        // CommonMark mode with dimensions should output HTML
++        assert!(md.contains("<img"));
++        assert!(md.contains("width=\"200\""));
++        assert!(md.contains("height=\"100\""));
++    }
++
++    #[test]
++    fn test_image_without_dimensions_commonmark() {
++        let options = MarkdownOptions::commonmark();
++        let html = r#"<img src="photo.jpg" alt="Photo">"#;
++        let md = html_to_markdown_with_options(html, &options);
++        // Without dimensions, use standard markdown
++        assert!(md.contains("![Photo](photo.jpg)"));
++    }
++
++    // ==================== Empty Div Inflation Tests ====================
++
++    #[test]
++    fn test_nested_empty_divs() {
++        let html = "<div><div><div><p>Content</p></div></div></div>";
++        let md = html_to_markdown(html);
++        assert_eq!(md, "Content\n");
++    }
++
++    #[test]
++    fn test_whitespace_only_divs() {
++        let html = "<div>   \n\t  </div><p>Real content</p>";
++        let md = html_to_markdown(html);
++        assert_eq!(md, "Real content\n");
++    }
++
++    #[test]
++    fn test_deeply_nested_divs_no_inflation() {
++        let html = format!(
++            "{}<p>Content</p>{}",
++            "<div>".repeat(100),
++            "</div>".repeat(100)
++        );
++        let md = html_to_markdown(&html);
++        assert_eq!(md.trim(), "Content");
++        assert!(md.len() < 50, "Output inflated: {} bytes", md.len());
++    }
++
++    #[test]
++    fn test_div_with_mixed_content() {
++        let html = "<div>Hello <strong>world</strong></div>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("Hello"));
++        assert!(md.contains("**world**"));
++    }
++
++    #[test]
++    fn test_inline_spacing_preserved() {
++        // Whitespace between inline elements must be preserved as a space
++        let html = "<p><span>Hello</span> <span>World</span></p>";
++        let md = html_to_markdown(html);
++        assert!(
++            md.contains("Hello World"),
++            "Space between inline elements must be preserved: {md}"
++        );
++    }
++
++    #[test]
++    fn test_sibling_divs_with_content() {
++        // Adjacent content divs should have their content separated
++        let html = "<div><p>First</p></div><div><p>Second</p></div>";
++        let md = html_to_markdown(html);
++        assert!(md.contains("First"), "First content present: {md}");
++        assert!(md.contains("Second"), "Second content present: {md}");
++    }
++
++    #[test]
++    fn test_structural_elements_no_inflation() {
++        let html = r#"
++            <header>
++                <nav>
++                    <div></div>
++                </nav>
++            </header>
++            <main>
++                <article>
++                    <section>
++                        <p>Article content</p>
++                    </section>
++                </article>
++            </main>
++            <footer>
++                <div></div>
++            </footer>
++        "#;
++        let md = html_to_markdown(html);
++        assert_eq!(md.trim(), "Article content");
++    }
++
++    #[test]
++    fn test_image_with_dimensions_gfm() {
++        let options = MarkdownOptions::new(); // GFM mode
++        let html = r#"<img src="photo.jpg" alt="Photo" width="200">"#;
++        let md = html_to_markdown_with_options(html, &options);
++        // GFM mode uses standard markdown (dimensions ignored)
++        assert!(md.contains("![Photo](photo.jpg)"));
++        assert!(!md.contains("<img"));
++    }
++
++    // ==================== snitchmd: block boundaries and breaks ====================
++
++    #[test]
++    fn test_block_after_inline_starts_a_new_block() {
++        assert_eq!(html_to_markdown("<strong>a</strong><p>b</p>"), "**a**\n\nb\n");
++        assert_eq!(html_to_markdown("<strong>a</strong><div>b</div>"), "**a**\n\nb\n");
++        assert_eq!(html_to_markdown("<div>a</div><p>b</p>"), "a\n\nb\n");
++        assert_eq!(html_to_markdown("<div>a</div><h5>b</h5>"), "a\n\n##### b\n");
++        assert_eq!(html_to_markdown("<div><small>x</small></div><ul><li>y</li></ul>"), "x\n\n- y\n");
++        assert_eq!(html_to_markdown("<div>a<pre>b</pre></div>"), "a\n\n```\nb\n```\n");
++        assert_eq!(html_to_markdown("<div><div>a</div>b</div>"), "a\n\nb\n");
++    }
++
++    fn escaped(html: &str) -> String {
++        html_to_markdown_with_options(html, &MarkdownOptions::new().escape_special_chars(true))
++    }
++
++    #[test]
++    fn test_block_in_list_item_continues_the_item() {
++        assert_eq!(html_to_markdown("<ul><li><strong>a</strong><div>b</div></li></ul>"), "- **a**\\\n  b\n");
++        assert_eq!(html_to_markdown("<ul><li><p>a</p><p>b</p></li><li>c</li></ul>"), "- a\\\n  b\n- c\n");
++        assert_eq!(html_to_markdown("<ol><li><div>a</div></li></ol>"), "1. a\n");
++        assert_eq!(html_to_markdown("<ul><li>Count<div>2</div><div>hours</div></li></ul>"), "- Count\\\n  2\\\n  hours\n");
++        assert_eq!(html_to_markdown("<ul><li>Count<br>2<br>hours</li></ul>"), "- Count\\\n  2\\\n  hours\n");
++        assert_eq!(escaped("<ul><li>a<div>- b</div></li></ul>"), "- a\\\n  \\- b\n");
++    }
++
++    #[test]
++    fn test_block_in_one_line_construct_is_a_space() {
++        assert_eq!(html_to_markdown(r#"<a href="u"><div>a</div><div>b</div></a>"#), "[a b](u)\n");
++        assert_eq!(html_to_markdown("<h2>a<br>b</h2>"), "## a b\n");
++    }
++
++    #[test]
++    fn test_br_is_a_backslash_hard_break() {
++        assert_eq!(html_to_markdown("<p>a<br>b</p>"), "a\\\nb\n");
++        assert_eq!(html_to_markdown("<p><strong>a</strong><br>\nb<br>\n c\n</p>"), "**a**\\\nb\\\nc\n");
++        assert_eq!(html_to_markdown("<p>a<br></p><p>b</p>"), "a\n\nb\n");
++        assert_eq!(html_to_markdown("<p>a<br><br>b</p>"), "a\n\nb\n");
++        assert_eq!(html_to_markdown("<p><br>a</p>"), "a\n");
++        assert_eq!(html_to_markdown("<blockquote>a<br></blockquote>"), "> a\n");
++        assert_eq!(html_to_markdown("<ul><li>a<br>b</li></ul>"), "- a\\\n  b\n");
++    }
++
++    #[test]
++    fn test_escaped_backslash_is_not_a_break() {
++        assert_eq!(escaped("<p>a\\</p><p>b</p>"), "a\\\\\n\nb\n");
++        assert_eq!(escaped("<p>a\\<br>b</p>"), "a\\\\\\\nb\n");
++    }
++}
+diff --git a/src/rust/html2md/src/options.rs b/src/rust/html2md/src/options.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..29c60e8f4bbe5ad38cf1d306b5e7688b36672c3c
+--- /dev/null
++++ b/src/rust/html2md/src/options.rs
+@@ -0,0 +1,182 @@
++//! Configuration for Markdown output.
++
++/// Configuration for Markdown output.
++#[derive(Debug, Clone, Default)]
++#[allow(clippy::struct_excessive_bools)]
++pub struct MarkdownOptions {
++    /// Preserve heading hierarchy (h1-h6 -> #-######)
++    pub preserve_headings: bool,
++    /// Include links as `[text](url)`
++    pub include_links: bool,
++    /// Include images as `![alt](src)`
++    pub include_images: bool,
++    /// Preserve emphasis (bold, italic)
++    pub preserve_emphasis: bool,
++    /// Preserve strikethrough (<del>, <s>, <strike> -> ~~text~~)
++    /// Note: Strikethrough is a GFM extension, disabled in CommonMark mode.
++    pub preserve_strikethrough: bool,
++    /// Preserve lists (ul/ol -> -/1.)
++    pub preserve_lists: bool,
++    /// Preserve code blocks and inline code
++    pub preserve_code: bool,
++    /// Preserve blockquotes
++    pub preserve_blockquotes: bool,
++    /// Preserve tables (GFM format)
++    /// Note: Tables are a GFM extension, disabled in CommonMark mode.
++    pub preserve_tables: bool,
++    /// Maximum heading level to preserve (1-6).
++    /// Headings beyond this level are converted to plain paragraphs.
++    pub max_heading_level: u8,
++
++    /// Enable strict CommonMark mode.
++    /// When enabled:
++    /// - Uses 4-space indentation for nested lists (instead of 2)
++    /// - Disables GFM extensions (strikethrough, tables)
++    /// - Uses HTML fallback for images with dimensions
++    pub commonmark: bool,
++
++    /// Escape special markdown characters in text content.
++    /// Characters escaped: * _ ~ [ ] ( ) < > \ `
++    pub escape_special_chars: bool,
++
++    /// Base URL for resolving relative URLs in links and images.
++    /// When set, relative URLs (starting with `/` or not starting with a scheme)
++    /// will be resolved against this base URL.
++    pub base_url: Option<String>,
++}
++
++impl MarkdownOptions {
++    /// Create a new `MarkdownOptions` with default values (GFM mode).
++    pub fn new() -> Self {
++        Self {
++            preserve_headings: true,
++            include_links: true,
++            include_images: true,
++            preserve_emphasis: true,
++            preserve_strikethrough: true,
++            preserve_lists: true,
++            preserve_code: true,
++            preserve_blockquotes: true,
++            preserve_tables: true,
++            max_heading_level: 6,
++            commonmark: false,
++            escape_special_chars: false,
++            base_url: None,
++        }
++    }
++
++    /// Create options for strict CommonMark compliance.
++    /// Disables GFM extensions like strikethrough and tables.
++    pub fn commonmark() -> Self {
++        Self {
++            preserve_headings: true,
++            include_links: true,
++            include_images: true,
++            preserve_emphasis: true,
++            preserve_strikethrough: false, // GFM extension
++            preserve_lists: true,
++            preserve_code: true,
++            preserve_blockquotes: true,
++            preserve_tables: false, // GFM extension
++            max_heading_level: 6,
++            commonmark: true,
++            escape_special_chars: true,
++            base_url: None,
++        }
++    }
++
++    /// Set whether to preserve headings.
++    pub fn preserve_headings(mut self, value: bool) -> Self {
++        self.preserve_headings = value;
++        self
++    }
++
++    /// Set whether to include links.
++    pub fn include_links(mut self, value: bool) -> Self {
++        self.include_links = value;
++        self
++    }
++
++    /// Set whether to include images.
++    pub fn include_images(mut self, value: bool) -> Self {
++        self.include_images = value;
++        self
++    }
++
++    /// Set whether to preserve emphasis (bold, italic).
++    pub fn preserve_emphasis(mut self, value: bool) -> Self {
++        self.preserve_emphasis = value;
++        self
++    }
++
++    /// Set whether to preserve strikethrough.
++    pub fn preserve_strikethrough(mut self, value: bool) -> Self {
++        self.preserve_strikethrough = value;
++        self
++    }
++
++    /// Set whether to preserve lists.
++    pub fn preserve_lists(mut self, value: bool) -> Self {
++        self.preserve_lists = value;
++        self
++    }
++
++    /// Set whether to preserve code blocks and inline code.
++    pub fn preserve_code(mut self, value: bool) -> Self {
++        self.preserve_code = value;
++        self
++    }
++
++    /// Set whether to preserve blockquotes.
++    pub fn preserve_blockquotes(mut self, value: bool) -> Self {
++        self.preserve_blockquotes = value;
++        self
++    }
++
++    /// Set whether to preserve tables.
++    pub fn preserve_tables(mut self, value: bool) -> Self {
++        self.preserve_tables = value;
++        self
++    }
++
++    /// Set the maximum heading level to preserve.
++    /// Headings beyond this level are converted to plain paragraphs.
++    pub fn max_heading_level(mut self, level: u8) -> Self {
++        self.max_heading_level = level.clamp(1, 6);
++        self
++    }
++
++    /// Enable or disable CommonMark mode.
++    /// When enabled, uses stricter CommonMark formatting and disables GFM extensions.
++    pub fn commonmark_mode(mut self, value: bool) -> Self {
++        self.commonmark = value;
++        if value {
++            // Disable GFM extensions in CommonMark mode
++            self.preserve_strikethrough = false;
++            self.preserve_tables = false;
++        }
++        self
++    }
++
++    /// Enable or disable escaping of special markdown characters in text.
++    pub fn escape_special_chars(mut self, value: bool) -> Self {
++        self.escape_special_chars = value;
++        self
++    }
++
++    /// Set the base URL for resolving relative URLs.
++    pub fn base_url(mut self, url: impl Into<String>) -> Self {
++        self.base_url = Some(url.into());
++        self
++    }
++
++    /// Get the list indentation string based on mode.
++    /// CommonMark uses 4 spaces, GFM uses 2 spaces.
++    pub(crate) fn list_indent(&self) -> &'static str {
++        if self.commonmark {
++            "    "
++        } else {
++            "  "
++        }
++    }
++}
+diff --git a/src/rust/html2md/src/utils.rs b/src/rust/html2md/src/utils.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d0cfdb84980fa128ac67350ab7e10f0c6dbe946d
+--- /dev/null
++++ b/src/rust/html2md/src/utils.rs
+@@ -0,0 +1,261 @@
++//! Utility functions for HTML to Markdown conversion.
++
++use dom_query::Selection;
++
++use crate::options::MarkdownOptions;
++
++/// Get the lowercase tag name of a selection.
++pub(crate) fn get_tag_name(sel: &Selection) -> String {
++    sel.nodes()
++        .first()
++        .and_then(dom_query::NodeRef::node_name)
++        .unwrap_or_default()
++        .to_lowercase()
++}
++
++/// Maximum consecutive blank lines to preserve.
++const MAX_BLANK_LINES: usize = 2;
++
++/// Normalize markdown output by collapsing blank lines and trimming.
++pub(crate) fn normalize_output(text: &str) -> String {
++    let mut result = String::with_capacity(text.len());
++    let mut blank_count = 0;
++
++    for line in text.lines() {
++        let is_blank = line.trim().is_empty();
++
++        if is_blank {
++            blank_count += 1;
++            // Only add blank line if we haven't exceeded the max
++            if blank_count <= MAX_BLANK_LINES {
++                result.push('\n');
++            }
++        } else {
++            // Add the line with trailing whitespace trimmed
++            result.push_str(line.trim_end());
++            result.push('\n');
++            blank_count = 0;
++        }
++    }
++
++    // Trim leading/trailing whitespace and ensure single trailing newline
++    let trimmed = result.trim();
++    if trimmed.is_empty() {
++        String::new()
++    } else {
++        format!("{trimmed}\n")
++    }
++}
++
++/// Resolve a URL against a base URL.
++/// Returns the resolved URL string, or the original URL if resolution fails.
++pub(crate) fn resolve_url(url: &str, options: &MarkdownOptions) -> String {
++    let base_url = match &options.base_url {
++        Some(base) => base,
++        None => return url.to_string(),
++    };
++
++    // If URL is already absolute (has scheme), return as-is
++    if url.contains("://") || url.starts_with("//") || url.starts_with("data:") {
++        return url.to_string();
++    }
++
++    // Try to resolve using the url crate if available
++    #[cfg(feature = "url")]
++    {
++        if let Ok(base) = url::Url::parse(base_url) {
++            if let Ok(resolved) = base.join(url) {
++                return resolved.to_string();
++            }
++        }
++    }
++
++    // Fallback: simple string-based resolution
++    resolve_url_simple(url, base_url)
++}
++
++/// Simple string-based URL resolution fallback.
++fn resolve_url_simple(url: &str, base_url: &str) -> String {
++    if url.starts_with('/') {
++        // Absolute path - join with origin
++        let base = base_url.trim_end_matches('/');
++        // Extract origin from base URL (scheme + host)
++        if let Some(scheme_end) = base.find("://") {
++            let after_scheme = &base[scheme_end + 3..];
++            if let Some(path_start) = after_scheme.find('/') {
++                let origin = &base[..scheme_end + 3 + path_start];
++                return format!("{origin}{url}");
++            }
++        }
++        format!("{base}{url}")
++    } else {
++        // Relative path - join with base directory
++        // If base ends with '/', it's a directory - use it directly
++        // Otherwise, find the parent directory
++        if base_url.ends_with('/') {
++            format!("{base_url}{url}")
++        } else {
++            let base_dir = if let Some(last_slash) = base_url.rfind('/') {
++                &base_url[..=last_slash]
++            } else {
++                base_url
++            };
++            format!("{base_dir}{url}")
++        }
++    }
++}
++
++/// Escape markdown special characters in text.
++///
++/// Uses position-aware escaping to avoid over-escaping characters that only
++/// create markdown constructs in specific positions. Always escapes the core
++/// set (`\`, `` ` ``, `*`, `_`, `[`, `]`, `<`) and only escapes positional
++/// characters (`#`, `>`, `-`, `+`, `.`, `!`) where they could create headings,
++/// blockquotes, lists, or image syntax.
++/// The `at_line_start` parameter indicates whether this text appears at the
++/// true start of a line in the output (not inside a heading, blockquote, etc.).
++/// When `false`, positional escaping (`#`, `>`, `-`, `+`, ordered list `.`) is
++/// skipped since the line already has a markdown prefix that prevents ambiguity.
++pub(crate) fn escape_markdown_text(text: &str, at_line_start: bool) -> String {
++    let mut result = String::with_capacity(text.len() + text.len() / 10);
++    let bytes = text.as_bytes();
++    let len = bytes.len();
++    let mut at_line_start = at_line_start;
++    // Tracks whether we've seen only digits (and whitespace) since line start.
++    // Used to detect ordered list markers like "1. " or "10. ".
++    let mut only_digits_on_line = false;
++
++    for (i, c) in text.char_indices() {
++        match c {
++            '\n' => {
++                result.push('\n');
++                at_line_start = true;
++                only_digits_on_line = false;
++                continue;
++            }
++            // Always escape: core markdown chars
++            '\\' | '`' | '*' | '_' | '[' | ']' | '<' => {
++                result.push('\\');
++                result.push(c);
++            }
++            // Heading marker: only at line start
++            '#' if at_line_start => {
++                result.push('\\');
++                result.push(c);
++            }
++            // Blockquote marker: only at line start
++            '>' if at_line_start => {
++                result.push('\\');
++                result.push(c);
++            }
++            // Unordered list markers: only at line start followed by space
++            '-' | '+' if at_line_start && i + 1 < len && bytes[i + 1] == b' ' => {
++                result.push('\\');
++                result.push(c);
++            }
++            // Digits at line start: track for ordered list detection
++            '0'..='9' if at_line_start || only_digits_on_line => {
++                only_digits_on_line = true;
++                at_line_start = false;
++                result.push(c);
++                continue;
++            }
++            // Ordered list marker: digits then ". " at line start
++            '.' if only_digits_on_line && i + 1 < len && bytes[i + 1] == b' ' => {
++                result.push('\\');
++                result.push(c);
++            }
++            // Image syntax: ! immediately before [
++            '!' if i + 1 < len && bytes[i + 1] == b'[' => {
++                result.push('\\');
++                result.push(c);
++            }
++            _ => result.push(c),
++        }
++        if c != ' ' && c != '\t' {
++            at_line_start = false;
++            only_digits_on_line = false;
++        }
++    }
++
++    result
++}
++
++/// Escape special characters in URLs for markdown.
++/// Escapes parentheses which would break markdown link syntax.
++pub(crate) fn escape_url(url: &str) -> String {
++    url.replace('(', "%28")
++        .replace(')', "%29")
++        .replace(' ', "%20")
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn test_normalize_output_collapses_blank_lines() {
++        let input = "line1\n\n\n\n\nline2";
++        let output = normalize_output(input);
++        assert_eq!(output, "line1\n\n\nline2\n");
++    }
++
++    #[test]
++    fn test_normalize_output_trims_trailing_whitespace() {
++        let input = "line1   \nline2\t\t\n";
++        let output = normalize_output(input);
++        assert_eq!(output, "line1\nline2\n");
++    }
++
++    #[test]
++    fn test_normalize_output_empty() {
++        let input = "";
++        let output = normalize_output(input);
++        assert_eq!(output, "");
++    }
++
++    #[test]
++    fn test_normalize_output_whitespace_only() {
++        let input = "   \n\n\t\t\n   ";
++        let output = normalize_output(input);
++        assert_eq!(output, "");
++    }
++
++    #[test]
++    fn test_resolve_url_no_base() {
++        let options = MarkdownOptions::new();
++        assert_eq!(resolve_url("/path/to/file", &options), "/path/to/file");
++    }
++
++    #[test]
++    fn test_resolve_url_absolute_passthrough() {
++        let options = MarkdownOptions::new().base_url("https://example.com");
++        assert_eq!(
++            resolve_url("https://other.com/page", &options),
++            "https://other.com/page"
++        );
++    }
++
++    #[test]
++    fn test_resolve_url_absolute_path() {
++        let options = MarkdownOptions::new().base_url("https://example.com/some/page");
++        let resolved = resolve_url("/images/logo.png", &options);
++        assert!(resolved.contains("example.com"));
++        assert!(resolved.contains("/images/logo.png"));
++    }
++
++    #[test]
++    fn test_resolve_url_relative_path() {
++        let options = MarkdownOptions::new().base_url("https://example.com/docs/page.html");
++        let resolved = resolve_url("images/logo.png", &options);
++        assert!(resolved.contains("example.com"));
++        assert!(resolved.contains("images/logo.png"));
++    }
++
++    #[test]
++    fn test_resolve_url_data_uri_passthrough() {
++        let options = MarkdownOptions::new().base_url("https://example.com");
++        let data_uri = "data:image/png;base64,ABC123";
++        assert_eq!(resolve_url(data_uri, &options), data_uri);
++    }
++}
 diff --git a/src/rust/trafilatura/Cargo.toml b/src/rust/trafilatura/Cargo.toml
 new file mode 100644
-index 0000000000000000000000000000000000000000..c4c2d8242366bf0d8b540ddd675ec548c983c588
+index 0000000000000000000000000000000000000000..644e50bd202b8d8b11ae66a1a9a3eb60882cebb4
 --- /dev/null
 +++ b/src/rust/trafilatura/Cargo.toml
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,8 @@
 +[package]
 +name = "lightpanda-trafilatura"
 +version = "0.1.0"
 +edition = "2021"
 +
 +[dependencies]
++quick_html2md = { version = "0.2.1", path = "../html2md" }
 +rs-trafilatura = { git = "https://github.com/Murrough-Foley/rs-trafilatura", rev = "2a4f56eef84cca2d319d27c9108373d593110355", version = "0.2.2" }
 diff --git a/src/rust/trafilatura/src/lib.rs b/src/rust/trafilatura/src/lib.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..2040b4b14d712ae56aa39e1349f67c582bfa11a6
+index 0000000000000000000000000000000000000000..3c111bcf7f0e143e563c2bc49bcbeda10603d5c9
 --- /dev/null
 +++ b/src/rust/trafilatura/src/lib.rs
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,130 @@
 +// snitchmd: extracts a page's main content as Markdown with rs-trafilatura
 +// for `--dump markdown`.
 +
++use quick_html2md::{html_to_markdown_with_options, MarkdownOptions};
 +use rs_trafilatura::{extract_with_options, Options};
 +use std::os::raw::c_uchar;
 +
@@ -3005,9 +6093,9 @@ index 0000000000000000000000000000000000000000..2040b4b14d712ae56aa39e1349f67c58
 +    let url = read_bytes(input.url_ptr, input.url_len).map(|b| String::from_utf8_lossy(b).into_owned());
 +
 +    // Matches the options snitchmd v1 passed to rs-trafilatura with --markdown.
++    // Markdown comes from the vendored quick_html2md below, not from rs-trafilatura.
 +    let options = Options {
 +        url,
-+        output_markdown: true,
 +        include_tables: true,
 +        include_links: true,
 +        include_formatting: true,
@@ -3025,7 +6113,19 @@ index 0000000000000000000000000000000000000000..2040b4b14d712ae56aa39e1349f67c58
 +        }
 +    };
 +
-+    let markdown = result.content_markdown.unwrap_or(result.content_text);
++    // rs-trafilatura's own Markdown comes from crates.io quick_html2md 0.2.1, which glues
++    // blocks to preceding inline text and drops <br>; src/rust/html2md is that crate, fixed.
++    let markdown = match &result.content_html {
++        Some(html) => html_to_markdown_with_options(
++            html,
++            &MarkdownOptions::new()
++                .include_links(options.include_links)
++                .include_images(options.include_images)
++                .preserve_tables(options.include_tables)
++                .escape_special_chars(true),
++        ),
++        None => result.content_text,
++    };
 +    let markdown = markdown.trim();
 +
 +    // The page has no main content.

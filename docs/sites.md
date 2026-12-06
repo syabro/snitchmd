@@ -226,11 +226,16 @@ network fetching.
   - `snitchmd https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` now returns the post and all 25 SSR comments (10,854 chars, quality 0.75, no `alb.reddit.com` ad links); the remaining comments stay behind Reddit's lazy-loaded "more replies" links
   - unassigned light-DOM children of real shadow hosts remain omitted
 
-- [ ] SIT-027 Return clean valid Markdown for Upwork job pages		#extraction
+- [x] SIT-027 Return clean valid Markdown for Upwork job pages		#extraction
   Upwork job pages (`upwork.com/freelance-jobs/apply/<slug>`) return only the job post as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://www.upwork.com/freelance-jobs/apply/TikTok-LIVE-Data-Extraction-Automation-Developer-High-Volume-Data-Collection_~022121010459252528634`
+
+  **Implemented:**
+  - an `upwork.com` rule for `/freelance-jobs/apply/` takes `main` and drops the sidebar, the promo blocks, tooltips and "more" buttons; with a rule snitchmd no longer asks for Upwork's own Markdown (frontmatter, flattened summary, JSON-LD)
+  - Markdown comes from a patched quick_html2md vendored into the Lightpanda tree: headings, lists and paragraphs no longer run into the text before them, `<div>`-like blocks are separated, `<br>` is a hard break; pre-wrap text keeps its lines. This applies to every page extracted from HTML
+  - the check URL returns 5,289 chars: the title as H1, the description line by line, job facts, all 8 skills, activity and client as headings and lists, no promo; two more jobs (hourly, fixed price) give the same structure
 
 - [ ] SIT-028 Return clean valid Markdown for Reddit post pages		#extraction
   Reddit post pages (`reddit.com/r/<sub>/comments/<id>/<slug>/`) return only the post and its comments as clean valid Markdown.

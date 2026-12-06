@@ -58,6 +58,18 @@
       "remove": ["a[href^=\"https://ad.doubleclick.net/\"]"]
     },
     {
+      "host": "upwork.com",
+      "path": "/freelance-jobs/apply/",
+      "content": "main",
+      "remove": [
+        ".nuxt-route-announcer",
+        ".job-details-card .sidebar",
+        ".job-details-card .air3-card-sections > div.air3-card-section:not([class*=\"about-client\"])",
+        ".air3-popper:not(:has(.skills-list))",
+        ".air3-popper-trigger"
+      ]
+    },
+    {
       "host": "washingtonpost.com",
       "path": "/",
       "remove": ["ul[data-link-group=\"top_nav\"]"]

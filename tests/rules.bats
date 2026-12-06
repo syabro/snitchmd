@@ -83,6 +83,19 @@ fetch_with_rules() {
   [[ "$output" != *"?s=ifu"* ]]
 }
 
+@test "upwork job page returns the job post without promo blocks" {
+  fetch_with_rules "https://www.upwork.com/freelance-jobs/apply/TikTok-LIVE-Data-Extraction-Automation-Developer-High-Volume-Data-Collection_~022121010459252528634"
+  [[ "$output" == "# TikTok LIVE Data Extraction"* ]]
+  [[ "$output" == *$'Job Type: Fixed-price project with potential ongoing work\\\nExperience Level:'* ]]
+  [[ "$output" == *$'\n##### Skills and Expertise\n'* ]]
+  [[ "$output" == *$'\nScrapy\n'* ]]
+  [[ "$output" == *$'\n##### About the client\n'* ]]
+  [[ "$output" != *"Explore similar jobs"* ]]
+  [[ "$output" != *"About Upwork"* ]]
+  [[ "$output" != *"This range includes"* ]]
+  [[ "$output" != *"@context"* ]]
+}
+
 @test "washington post drops top navigation bar" {
   fetch_with_rules "https://www.washingtonpost.com/"
   head_chunk="${output:0:200}"
