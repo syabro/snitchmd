@@ -27,6 +27,14 @@ Each task is a business requirement: `snitchmd <url>` on a class of pages return
 - The harness moves a Pi call to the background after about 180 s even with the timeout set. If that happens, wait for it, do nothing else meanwhile, and log it.
 - Dependency manifests: `cargo add` and other package-manager CLIs only. Hand edits of `Cargo.toml` are not allowed.
 
+## Facts added after SIT-028 (commit 857c15f)
+
+- The converter now also collapses source whitespace inside text, moves spaces outside link and emphasis markers, and drops links with no text. Measure each page with the current `dist/snitchmd` before planning; earlier symptom lists may be stale.
+- `rules.json` `remove` selectors reach into shadow roots only by simple selectors; a selector scoped through a light-DOM ancestor does not match inside a shadow root.
+- The scratch directory can be emptied by something outside the run. Keep saved pages and harnesses you still need until the task is closed in a per-task subfolder, and re-create them rather than skipping a check if they vanish.
+- `tests/rules.bats` now has live tests for the Upwork and Reddit rules; they must keep passing.
+- Before the final live check, make sure `dist/snitchmd` was rebuilt after the last source change.
+
 ## Hard rules
 
 - Network: anti-bot systems flag an IP after about 25 requests a day to one domain. Keep live fetches per domain low (aim under 10 per task). Save a page once (`--html-output FILE`, or the Markdown output) and iterate on the saved copy when possible.
