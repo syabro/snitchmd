@@ -49,6 +49,13 @@ Each task is a business requirement: `snitchmd <url>` on a class of pages return
 - `--html-output` saves the HTML after rule removals. To judge whether a rule removes real content, compare against HTML saved without the rule.
 - `tests/rules.bats` now also has a live test for Shopify App Store listings.
 
+## Facts added after SIT-030 (commit 12256a7)
+
+- Two generic rule fields exist now (see `docs/design.md`). `stylesheets: true` loads the page's CSS for matching pages; without it `fetch` loads no external stylesheets, so CSS-driven behaviour such as `white-space: pre-line` line breaks is lost. `pageType` overrides the extractor's page type guess; rs-trafilatura's `product` profile can pick a column without the H1.
+- Changing a `fetch` default for all sites (for example loading stylesheets everywhere) is Max's call and is not approved in this batch. Use per-rule fields.
+- Known converter defect, not fixed: a link that wraps a heading gives invalid Markdown.
+- Log entries are written with Edit. Shell heredocs into the log were a repeated deviation.
+
 ## Hard rules
 
 - Fetch pages only with snitchmd (`dist/snitchmd`). No `curl`, `wget` or other fetchers against target sites, including their CDN assets.
