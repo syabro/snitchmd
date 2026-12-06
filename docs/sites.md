@@ -322,13 +322,21 @@ network fetching.
   - the check URLs return 2,228, 1,388 and 1,569 chars (was 2,438, 1,592 and 1,778): H1, budget as H2, status, posted, Paid on delivery (fixed price), description, skill tags, Project ID and About the project (proposals, remote, last active)
   - not covered: About the client in the right column (rs-trafilatura keeps only the main column, also when the rule's content spans both); country subdomains such as `vn.freelancer.com` (rule hosts match exactly); description lines starting with `-` or `1.` stay escaped text lines, as the site sends plain text
 
-- [ ] SIT-034 Return clean valid Markdown for Clay integration and template pages		#extraction
+- [x] SIT-034 Return clean valid Markdown for Clay integration and template pages		#extraction
   Clay integration (`clay.com/integrations/...`) and template (`clay.com/templates/<slug>`) pages return only their own content as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://www.clay.com/integrations/action/create-personalized-landing-page-prismic`
   - `https://www.clay.com/templates/auto-generate-personalized-landing-pages-for-all-prospects`
   - `https://www.clay.com/templates/automate-pre-meeting-notes-in-notion`
+
+  **Implemented:**
+  - clay.com answered with its own whole-page Markdown: frontmatter (parsed as a stray H2), the GTM banner, breadcrumbs, resource cards with doubled links, a JSON-LD code block, and on templates the sidebar twice. Two `clay.com` rules move these pages to HTML extraction, since a matching rule turns the Markdown request off
+  - `/integrations/action/*/`: content is the hero (H1, intro, overview), without the blocks the site hides (`w-condition-invisible`, such as an empty Data strength). Overview fields stay flat label and value lines (type, pricing plan, data input links, data output)
+  - `/templates/*/`: content is the centre column without the resources section: H1 and the description with its lists and links. The sidebar is dropped: providers (placeholder "Dynamic label" chips), use cases, roles and author
+  - no engine change
+  - the check URLs return 979, 605 and 488 chars (was 5,874, 4,493 and 4,348)
+  - not covered: other `/integrations/...` layouts. The provider page (`/integrations/data-provider/<slug>`) has its hero inside `main` and lists the provider's actions, which the action rule's content would drop; data point pages (`/integrations/data-points/<slug>`) and the index were not checked. They keep clay's own Markdown. "Other actions with <provider>" on action pages is dropped as related links
 
 - [ ] SIT-035 Return clean valid Markdown for Apify actor pages		#extraction
   Apify actor pages (`apify.com/<author>/<actor>`) return only the actor's own content as clean valid Markdown.

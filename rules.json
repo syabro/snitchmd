@@ -168,6 +168,22 @@
         "fl-grid:has(app-project-view-logged-out-signup-bid-form):not(:has(.Project-description))",
         ".ContentContainer:has(app-project-view-logged-out-bid-list):not(:has(.Project-description))"
       ]
+    },
+    {
+      "host": "clay.com",
+      "path": "/integrations/action/*/",
+      "content": "section.integrations-template_hero",
+      "remove": [
+        ".w-condition-invisible"
+      ]
+    },
+    {
+      "host": "clay.com",
+      "path": "/templates/*/",
+      "content": "main .layout_column.is--center",
+      "remove": [
+        "section:has(.resources_swiper):not(:has(.w-richtext))"
+      ]
     }
   ]
 }

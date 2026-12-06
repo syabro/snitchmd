@@ -1,0 +1,239 @@
+diff --git a/patches/lightpanda.patch b/patches/lightpanda.patch
+index 60914a2..a6c0980 100644
+--- a/patches/lightpanda.patch
++++ b/patches/lightpanda.patch
+@@ -1024,6 +1024,80 @@ index 0000000000000000000000000000000000000000..36ec9c7f7a21c5458543e8f151ebf5cc
+ +</buyer-intent-session>
+ +</body>
+ +</html>
++diff --git a/src/browser/tests/snitchmd/clay_integration.html b/src/browser/tests/snitchmd/clay_integration.html
++new file mode 100644
++index 0000000000000000000000000000000000000000..b552ba30f4f8664577f699b6af89a1acc46b3f2a
++--- /dev/null
+++++ b/src/browser/tests/snitchmd/clay_integration.html
++@@ -0,0 +1,32 @@
+++<!DOCTYPE html>
+++<html><head><title>Sync Contacts to Acme CRM | Clay</title></head>
+++<body><div class="page-wrapper">
+++<div class="nav2_wrap"><div class="nav-wrap">
+++  <div role="region" aria-label="Announcement" class="announce-banner"><div class="announce-banner_inner"><a href="/gtm-engineering" class="announce-banner_link w-inline-block"><div class="announce-banner_tag">GTM engineering</div><div class="announce-banner_text"><span>Most teams now have a GTM engineer.</span></div><div class="announce-banner_cta">Experience the movement</div></a></div></div>
+++  <nav class="nav-c"><div class="nav__container"><a href="/pricing">Pricing</a><a href="https://app.clay.com/">Log in</a></div></nav>
+++</div></div>
+++<div class="u-bg-oat-200"><div class="resource-breadcrumbs"><a href="/integrations" class="breadcrumb_link">All integrations</a><div>/</div><div class="w-dyn-list"><div role="list" class="w-dyn-items"><div role="listitem" class="w-dyn-item"><a href="/integrations/data-provider/acme-crm" class="breadcrumb_link">Acme CRM</a></div></div></div><div>/</div><a href="/integrations/action/sync-contacts-acme-crm" aria-current="page" class="breadcrumb_link w--current">Sync Contacts to Acme CRM</a></div></div>
+++<section class="integrations-template_hero section u-bg-oat-100"><div class="container">
+++  <div class="row row-justify-between row-align-end u-mb-0"><div class="col col-lg-7 col-md-9 col-sm-12"><img src="data:," alt="" class="integrations-template_logo"><h1>Sync Contacts to Acme CRM</h1><p class="u-mt-2-2-2 u-text-balance">This action writes enriched contacts to Acme CRM and keeps their fields up to date.</p></div></div>
+++  <div class="u-mt-4"><div class="row row-no-gutters">
+++    <div class="col col-no-gutters col-lg-4 col-md-6 col-xs-12"><div class="sidenav_left-label u-text-gray-600 eyebrow u-mb-1"><div>overview</div></div><div class="integrations-card_tags-wrap"><div class="integrations-card_chip txt-chip">Action</div><div class="integrations-card_chip txt-chip">API Key Required</div></div></div>
+++    <div class="col col-no-gutters col-lg-4 col-md-6 col-xs-12"><div class="sidenav_left-label u-text-gray-600 eyebrow u-mb-1"><div>type</div></div><div class="w-dyn-list"><div role="list" class="integrations-card_tags-wrap w-dyn-items"><div role="listitem" class="integrations-card_chip txt-chip w-dyn-item"><div>Native</div></div></div></div></div>
+++    <div class="col col-no-gutters col-lg-4 col-md-6 col-xs-12"><div class="sidenav_left-label u-text-gray-600 eyebrow u-mb-1"><div>pricing plan</div></div><div class="sidenav_left-label u-text-matcha-600 cc-action"><div>Pro Plans</div></div></div>
+++    <div class="col col-no-gutters col-lg-4 col-md-6 col-xs-12 w-condition-invisible"><div class="sidenav_left-label u-text-gray-600 eyebrow u-mb-1"><div>Data strength</div></div><div class="sidenav_left-label u-text-matcha-600 cc-action"></div><div class="w-dyn-list"><div class="w-dyn-empty"><div>No items found.</div></div></div></div>
+++    <div class="col col-no-gutters col-lg-4 col-md-6 col-xs-12"><div class="sidenav_left-label u-text-gray-600 eyebrow u-mb-1"><div>data input</div></div><div class="w-dyn-list"><div role="list" class="integrations-card_tags-wrap w-dyn-items"><div role="listitem" class="w-dyn-item"><a href="/integrations/data-points/contact-email" class="integrations-card_chip txt-chip cc-data-points">Contact Email</a></div><div role="listitem" class="w-dyn-item"><a href="/integrations/data-points/company-name" class="integrations-card_chip txt-chip cc-data-points">Company Name</a></div></div></div></div>
+++    <div class="col col-no-gutters"><div class="sidenav_left-label u-text-gray-600 eyebrow u-mb-1"><div>Data output</div></div><div class="w-dyn-list"><div role="list" class="integrations-card_tags-wrap w-dyn-items"><div role="listitem" class="integrations-card_chip txt-chip w-dyn-item"><div>Acme Record ID</div></div></div></div></div>
+++  </div></div>
+++</div></section>
+++<main id="main">
+++  <section class="section"><div class="container">
+++    <div class="w-dyn-list"><div role="list" class="w-dyn-items"><div role="listitem" class="w-dyn-item"><h2>Other actions with Acme CRM</h2></div></div></div>
+++    <div class="w-dyn-list"><div role="list" class="row w-dyn-items"><div role="listitem" class="col col-lg-4 col-md-6 col-xs-12"><div class="integrations-card"><div class="integrations-card_chip txt-chip">Native</div><h3>Find Deals in Acme CRM</h3><p>This action looks up open deals for a company in Acme CRM.</p><a href="/integrations/action/find-deals-acme-crm" class="btn">Learn more about this action</a></div></div></div></div>
+++  </div></section>
+++  <section class="section"><div class="container">
+++    <div class="row row-align-end row-justify-between u-mb-0"><div class="col col-lg-6 col-md-9 col-xs-12"><h2>Support docs &amp; guides</h2></div><div class="col col-shrink"><div class="swiper_butttons-wrap"><div class="swiper_button">Previous</div><div class="swiper_button">Next</div></div></div></div>
+++    <div class="resources_swiper swiper"><div class="resources_swiper-wrapper swiper-wrapper"><div role="group" aria-label="1 / 1" class="resources_swiper-slide swiper-slide"><h3>Clay University</h3><p>Master Clay in a few core lessons.</p><a href="https://university.clay.com/">Learn with Clay</a></div></div></div>
+++  </div></section>
+++  <section class="section cc-pb-xl"><div class="container"><h2 class="u-mb-2">Get help from our experts</h2><div class="row"><div class="col col-lg-6 col-md-12"><div class="claybookds_card"><h3>Need help?</h3><p>Check our docs for guides.</p><a href="https://university.clay.com/docs">Visit Clay docs</a></div></div></div></div></section>
+++</main>
+++<footer class="section_footer"><div class="footer-action_intro"><h2>Turn your growth ideas into reality today</h2><p>Start for free today.</p></div><div class="footer_credit">©2026 Clay Labs Inc.</div></footer>
+++</div></body></html>
++diff --git a/src/browser/tests/snitchmd/clay_template.html b/src/browser/tests/snitchmd/clay_template.html
++new file mode 100644
++index 0000000000000000000000000000000000000000..f9a93c3411bc0cd5bc6c515e95bffd5b0a68b574
++--- /dev/null
+++++ b/src/browser/tests/snitchmd/clay_template.html
++@@ -0,0 +1,30 @@
+++<!DOCTYPE html>
+++<html><head><title>Route inbound leads to Acme CRM | Clay</title></head>
+++<body><div class="page-wrapper">
+++<div class="nav2_wrap"><div class="nav-wrap">
+++  <div role="region" aria-label="Announcement" class="announce-banner"><div class="announce-banner_inner"><a href="/gtm-engineering" class="announce-banner_link w-inline-block"><div class="announce-banner_tag">GTM engineering</div><div class="announce-banner_text"><span>Most teams now have a GTM engineer.</span></div><div class="announce-banner_cta">Experience the movement</div></a></div></div>
+++  <nav class="nav-c"><div class="nav__container"><a href="/pricing">Pricing</a><a href="https://app.clay.com/">Log in</a></div></nav>
+++</div></div>
+++<dialog id="integrations-popover" aria-hidden="true" class="integrations-popover_wrapper"><div class="integration-template-column layout_column is--right cc-modal"><button id="popover-close" class="integration-popover_close"><label class="u-sr-only">Close</label></button><div class="layout_column-sticky"><div><a href="https://app.clay.com/shared-table/share_1" class="btn w-inline-block cc-small u-w-100"><div>Duplicate this template</div></a></div><div class="sidenav_item"><div class="sidenav_left-label u-text-gray-600 eyebrow cc-no-border">providers</div><div class="w-dyn-list"><div role="list" class="integrations-card_tags-wrap w-dyn-items"><div role="listitem" class="integrations-card_chip txt-chip w-dyn-item"><div>Dynamic label</div></div></div></div></div></div></div></dialog>
+++<main id="main">
+++  <div><div class="resource-breadcrumbs"><a href="/templates" class="breadcrumb_link">All templates</a><div>/</div><a href="/templates/route-inbound-leads-to-acme-crm" aria-current="page" class="breadcrumb_link w--current">Route inbound leads to Acme CRM</a></div></div>
+++  <div class="new_columns-body cc-bt-none">
+++    <div class="layout_column is--center u-p-0">
+++      <section class="integrations-template_hero section u-pb-0 u-bg-oat-200"><div class="container cc-narrow"><div class="row row-justify-between row-align-end"><div class="col"><h1 class="h2 u-text-balance">Route inbound leads to Acme CRM</h1></div><div class="integrations-template_hero-col u-md-only col col-shrink"><button popovertarget="integrations-popover" id="popover-open" class="btn cc-small">Overview</button></div></div></div></section>
+++      <section class="section cc-p-small"><div class="shared-table-embed container cc-narrow"><div class="w-embed w-iframe w-script"><div class="iframe-wrapper"><iframe src="about:blank" style="width: 100%; height: 100%; border: none"></iframe><div class="iframe-overlay"><span class="duplicate-text">Duplicate</span></div></div></div></div></section>
+++      <section class="section"><div class="container cc-narrow"><div class="w-richtext"><p>With this template you will be able to:</p><ol start="1" role="list"><li>Score every inbound lead from your website forms as it arrives</li><li>Enrich the lead with company size, industry and location</li><li>Assign the lead to the right rep in Acme CRM automatically</li></ol><p>Use this workflow to answer inbound demand within minutes instead of days, so the best leads reach a rep while they are still interested. You need an Acme CRM account and a form tool. For step-by-step instructions on how to use this template, see the <a href="https://www.clay.com/claybooks/route-inbound-leads">Claybook</a>.</p></div></div></section>
+++      <section class="section"><div class="container cc-narrow">
+++        <div class="row row-align-end row-justify-between u-mb-0"><div class="col col-lg-6 col-md-9 col-xs-12"><h2>Learn with our resources</h2><p>Check out Clay University and our blog.</p></div><div class="col col-shrink"><div class="swiper_butttons-wrap"><div class="swiper_button">Previous</div><div class="swiper_button">Next</div></div></div></div>
+++        <div class="resources_swiper swiper"><div class="resources_swiper-wrapper swiper-wrapper"><div role="group" aria-label="1 / 2" class="resources_swiper-slide swiper-slide"><h3>Clay University</h3><p>Master Clay in a few core lessons.</p><a href="https://university.clay.com/">Learn with Clay</a></div><div role="group" aria-label="2 / 2" class="resources_swiper-slide swiper-slide"><h3>Go to market blog</h3><p>Our best content on growing your GTM motion.</p><a href="/blog">Explore our blog</a></div></div></div>
+++      </div></section>
+++    </div>
+++    <div class="layout_column is--right"><div class="layout_column-sticky">
+++      <div><a href="https://app.clay.com/shared-table/share_1" class="btn w-inline-block cc-small u-w-100"><div>Duplicate this template</div></a></div>
+++      <div class="sidenav_item"><div class="sidenav_left-label u-text-gray-600 eyebrow cc-no-border">providers</div><div class="w-dyn-list"><div role="list" class="integrations-card_tags-wrap w-dyn-items"><div role="listitem" class="integrations-card_chip txt-chip w-dyn-item"><div>Dynamic label</div></div></div></div></div>
+++      <div class="sidenav_item"><div class="sidenav_left-label u-text-gray-600 eyebrow cc-no-border">use cases</div><div class="w-dyn-list"><div role="list" class="integrations-card_tags-wrap w-dyn-items"><div role="listitem" class="integrations-card_chip txt-chip w-dyn-item"><div>Lead routing</div></div></div></div></div>
+++      <div class="sidenav_item"><div class="sidenav_left-label u-text-gray-600 eyebrow cc-no-border">author</div><div>Clay Team</div></div>
+++    </div></div>
+++  </div>
+++</main>
+++<footer class="section_footer"><div class="footer-action_intro"><h2>Turn your growth ideas into reality today</h2><p>Start for free today.</p></div><div class="footer_credit">©2026 Clay Labs Inc.</div></footer>
+++</div></body></html>
+ diff --git a/src/browser/tests/snitchmd/content_tags.html b/src/browser/tests/snitchmd/content_tags.html
+ new file mode 100644
+ index 0000000000000000000000000000000000000000..b1a3777b7fe7b6a8cd826e0e843573c8aaf1a5a1
+@@ -2202,7 +2276,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
+      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
+      \\  --v8-flags-unsafe <FLAGS>
+ diff --git a/src/lightpanda.zig b/src/lightpanda.zig
+-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..2df54e7dd9e94d5e770250843e58e543519a7bd3 100644
++index 5dfe5aa7084c74884fda8263fb6d724e188fad82..e7e61fa77378421a4bf718d6fd35d0b7537443af 100644
+ --- a/src/lightpanda.zig
+ +++ b/src/lightpanda.zig
+ @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
+@@ -2510,7 +2584,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..2df54e7dd9e94d5e770250843e58e543
+  
+      // Injected scripts run against the DOM too.
+      var scripts: std.ArrayList([]const u8) = .empty;
+-@@ -862,6 +1044,796 @@ test "fetch: a markdown dump asks the server for markdown" {
++@@ -862,6 +1044,857 @@ test "fetch: a markdown dump asks the server for markdown" {
+      try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
+  }
+  
+@@ -3110,6 +3184,54 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..2df54e7dd9e94d5e770250843e58e543
+ +    , try shippedRuleMarkdown("snitchmd/freelancer_project.html", "https://www.freelancer.com/projects/data-entry/sync-warehouse-stock-sheets"));
+ +}
+ +
+++test "fetch: the shipped clay rule keeps an integration action's hero and overview" {
+++    try testing.expectString(
+++        \\# Sync Contacts to Acme CRM
+++        \\
+++        \\This action writes enriched contacts to Acme CRM and keeps their fields up to date.
+++        \\
+++        \\overview
+++        \\
+++        \\Action
+++        \\
+++        \\API Key Required
+++        \\
+++        \\type
+++        \\
+++        \\Native
+++        \\
+++        \\pricing plan
+++        \\
+++        \\Pro Plans
+++        \\
+++        \\data input
+++        \\
+++        \\[Contact Email](/integrations/data-points/contact-email)
+++        \\
+++        \\[Company Name](/integrations/data-points/company-name)
+++        \\
+++        \\Data output
+++        \\
+++        \\Acme Record ID
+++        \\
+++    , try shippedRuleMarkdown("snitchmd/clay_integration.html", "https://www.clay.com/integrations/action/sync-contacts-acme-crm"));
+++}
+++
+++test "fetch: the shipped clay rule keeps only a template's description" {
+++    try testing.expectString(
+++        \\# Route inbound leads to Acme CRM
+++        \\
+++        \\With this template you will be able to:
+++        \\
+++        \\1. Score every inbound lead from your website forms as it arrives
+++        \\2. Enrich the lead with company size, industry and location
+++        \\3. Assign the lead to the right rep in Acme CRM automatically
+++        \\
+++        \\Use this workflow to answer inbound demand within minutes instead of days, so the best leads reach a rep while they are still interested. You need an Acme CRM account and a form tool. For step-by-step instructions on how to use this template, see the [Claybook](https://www.clay.com/claybooks/route-inbound-leads).
+++        \\
+++    , try shippedRuleMarkdown("snitchmd/clay_template.html", "https://www.clay.com/templates/route-inbound-leads-to-acme-crm"));
+++}
+++
+ +test "fetch: the extractor keeps section headers and heading buttons, not page chrome" {
+ +    var page = try testing.pageTest("snitchmd/content_tags.html", .{});
+ +    defer page.close();
+@@ -3262,6 +3384,19 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..2df54e7dd9e94d5e770250843e58e543
+ +    try testing.expect(std.mem.find(u8, freelancer, "Post text") != null);
+ +    try testing.expect(std.mem.find(u8, freelancer, "Promo text") == null);
+ +    try testing.expect(std.mem.find(u8, freelancer, "Bid text") == null);
+++
+++    // A section that wraps the template description and the resources must stay.
+++    const clay = try applyAndDump(
+++        rules,
+++        "https://www.clay.com/templates/route-leads",
+++        "",
+++        \\<main><div class="layout_column is--center"><section class="outer"><section><div class="w-richtext"><p>Description text</p></div></section>
+++        \\<section><h2>Learn with our resources</h2><div class="resources_swiper"><h3>Resource text</h3></div></section></section></div></main>
+++    ,
+++        a,
+++    );
+++    try testing.expect(std.mem.find(u8, clay, "Description text") != null);
+++    try testing.expect(std.mem.find(u8, clay, "Resource text") == null);
+ +}
+ +
+ +test "fetch: applySiteRule lets each CLI option override its part of the rule" {
+diff --git a/rules.json b/rules.json
+index 5017fda..e5a5965 100644
+--- a/rules.json
++++ b/rules.json
+@@ -168,6 +168,22 @@
+         "fl-grid:has(app-project-view-logged-out-signup-bid-form):not(:has(.Project-description))",
+         ".ContentContainer:has(app-project-view-logged-out-bid-list):not(:has(.Project-description))"
+       ]
++    },
++    {
++      "host": "clay.com",
++      "path": "/integrations/action/*/",
++      "content": "section.integrations-template_hero",
++      "remove": [
++        ".w-condition-invisible"
++      ]
++    },
++    {
++      "host": "clay.com",
++      "path": "/templates/*/",
++      "content": "main .layout_column.is--center",
++      "remove": [
++        "section:has(.resources_swiper):not(:has(.w-richtext))"
++      ]
+     }
+   ]
+ }
+diff --git a/tests/rules.bats b/tests/rules.bats
+index a59112e..9f1a030 100644
+--- a/tests/rules.bats
++++ b/tests/rules.bats
+@@ -125,6 +125,29 @@ fetch_with_rules() {
+   [ "$bids" -eq 0 ]
+ }
+ 
++@test "clay integration action returns the hero and overview as clean Markdown" {
++  fetch_with_rules "https://www.clay.com/integrations/action/create-personalized-landing-page-prismic"
++  [[ "$output" == $'# Create Personalized Landing Page with Prismic\n\nThis action '* ]]
++  [ "$(grep -c '^#' <<<"$output")" -eq 1 ]
++  [[ "$output" == *$'\n\ndata input\n\n['*'](/integrations/data-points/'* && "$output" == *$'\n\nData output\n\n'* ]]
++  # Clay's own Markdown answer: frontmatter, JSON-LD fence, banner, crumbs, cards.
++  [[ "$output" != *'```'* && "$output" != *"@context"* && "$output" != *"GTM engineering"* ]]
++  [[ "$output" != *"[All integrations]"* && "$output" != *"Other actions with"* && "$output" != *"Clay University"* ]]
++  [[ "$output" != *"Data strength"* ]]
++  [ "$(grep -c '^---$' <<<"$output" || true)" -eq 0 ]
++}
++
++@test "clay template returns only the template description as clean Markdown" {
++  fetch_with_rules "https://www.clay.com/templates/automate-pre-meeting-notes-in-notion"
++  [[ "$output" == $'# Automate pre-meeting notes in Notion\n\n'* ]]
++  [ "$(grep -c '^#' <<<"$output")" -eq 1 ]
++  [[ "$output" == *$'\n1. '* && "$output" == *"[Claybook]("* ]]
++  [[ "$output" != *'```'* && "$output" != *"@context"* && "$output" != *"GTM engineering"* ]]
++  [[ "$output" != *"[All templates]"* && "$output" != *"Learn with our resources"* && "$output" != *"Clay University"* ]]
++  [[ "$output" != *"Dynamic label"* && "$output" != *"Duplicate this template"* ]]
++  [ "$(grep -c '^---$' <<<"$output" || true)" -eq 0 ]
++}
++
+ @test "x profile returns bio, pinned post, and recent posts" {
+   fetch_with_rules "https://x.com/can1357"
+   [[ "$output" == *"I break software for a living"* ]]

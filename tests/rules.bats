@@ -125,6 +125,29 @@ fetch_with_rules() {
   [ "$bids" -eq 0 ]
 }
 
+@test "clay integration action returns the hero and overview as clean Markdown" {
+  fetch_with_rules "https://www.clay.com/integrations/action/create-personalized-landing-page-prismic"
+  [[ "$output" == $'# Create Personalized Landing Page with Prismic\n\nThis action '* ]]
+  [ "$(grep -c '^#' <<<"$output")" -eq 1 ]
+  [[ "$output" == *$'\n\ndata input\n\n['*'](/integrations/data-points/'* && "$output" == *$'\n\nData output\n\n'* ]]
+  # Clay's own Markdown answer: frontmatter, JSON-LD fence, banner, crumbs, cards.
+  [[ "$output" != *'```'* && "$output" != *"@context"* && "$output" != *"GTM engineering"* ]]
+  [[ "$output" != *"[All integrations]"* && "$output" != *"Other actions with"* && "$output" != *"Clay University"* ]]
+  [[ "$output" != *"Data strength"* ]]
+  [ "$(grep -c '^---$' <<<"$output" || true)" -eq 0 ]
+}
+
+@test "clay template returns only the template description as clean Markdown" {
+  fetch_with_rules "https://www.clay.com/templates/automate-pre-meeting-notes-in-notion"
+  [[ "$output" == $'# Automate pre-meeting notes in Notion\n\n'* ]]
+  [ "$(grep -c '^#' <<<"$output")" -eq 1 ]
+  [[ "$output" == *$'\n1. '* && "$output" == *"[Claybook]("* ]]
+  [[ "$output" != *'```'* && "$output" != *"@context"* && "$output" != *"GTM engineering"* ]]
+  [[ "$output" != *"[All templates]"* && "$output" != *"Learn with our resources"* && "$output" != *"Clay University"* ]]
+  [[ "$output" != *"Dynamic label"* && "$output" != *"Duplicate this template"* ]]
+  [ "$(grep -c '^---$' <<<"$output" || true)" -eq 0 ]
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]
