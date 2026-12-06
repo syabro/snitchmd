@@ -43,7 +43,7 @@ Each task is a business requirement: `snitchmd <url>` on a class of pages return
 
 ## Facts added after SIT-029 (commit 44e9860)
 
-- The extractor input now leaves out class tokens containing `:` (`drop_variant_classes` in `dump.zig`), which works around the `NAVIGATION_CLASS` defect. `--dump html` and `--html-output` are unchanged.
+- The extractor input now leaves out class tokens containing `:` (`drop_variant_classes` in `dump.zig`), which works around the `NAVIGATION_CLASS` defect. `--dump html` is unchanged. `--html-output` saves the extractor input, so it does show these changes (corrected during SIT-032).
 - The converter keeps a heading and a fenced code block inside their list item.
 - Lightpanda does not match `:has(> …)` selectors correctly. Do not build a rule on that form without checking it on the real binary.
 - `--html-output` saves the HTML after rule removals. To judge whether a rule removes real content, compare against HTML saved without the rule.
@@ -55,6 +55,13 @@ Each task is a business requirement: `snitchmd <url>` on a class of pages return
 - Changing a `fetch` default for all sites (for example loading stylesheets everywhere) is Max's call and is not approved in this batch. Use per-rule fields.
 - Known converter defect, not fixed: a link that wraps a heading gives invalid Markdown.
 - Log entries are written with Edit. Shell heredocs into the log were a repeated deviation.
+
+## Facts added after SIT-032 (commit 23c3387)
+
+- The extractor input now writes a `<header>` inside a section as `<div>` and a `<button>` that is a heading's whole content as `<span>` (`content_tags` in `dump.zig`).
+- More rs-trafilatura defects, not worked around (see `docs/design.md`): any element whose class contains `widget` is discarded; every other `<button>` is deleted with its text; a one-row table is flattened to text.
+- If the task's URL pattern covers page layouts that differ (as n8n pair pages and single-app pages did), say so in the plan as a product question instead of silently narrowing the scope.
+- For live regression A/B of an engine change use only GitHub, MDN, Wikipedia, Stack Overflow and paulgraham. Sites already handled in this batch (Upwork, Reddit, Shopify, Datarade, Capterra, n8n) are checked through their fixture tests, not refetched.
 
 ## Hard rules
 
