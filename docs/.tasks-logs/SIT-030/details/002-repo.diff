@@ -1,0 +1,71 @@
+diff --git a/docs/design.md b/docs/design.md
+index 00fe183..a1b44f4 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -102,6 +102,15 @@ that matches nothing falls back to the whole page. `remove` also reaches into sh
+ Reddit renders its ads. The cache key includes a digest of the rules file, so a new or changed rule
+ invalidates cached results.
+ 
++Rule fields: `host`, `path`, `waitFor` (`selector`, `minCount`), `content`, `remove`,
++`stylesheets` and `pageType`. `fetch` does not load external stylesheets, so text that the site's
++CSS shows with its line breaks (`white-space: pre-line`) reaches the extractor as one line.
++`stylesheets: true` loads them for the matching pages; `--load-resources` on the command line wins
++over it. `pageType` (`article`, `forum`, `product`, `collection`, `listing`, `documentation`,
++`service`) replaces rs-trafilatura's page classifier: on Datarade product pages it guesses
++`product`, and that profile extracts `.product-content`, a column without the page's H1. An
++unknown `pageType` value makes the file invalid. Older binaries ignore both fields.
++
+ ## Findings
+ 
+ ### Fingerprint gaps left
+diff --git a/rules.json b/rules.json
+index a0feadd..a0de053 100644
+--- a/rules.json
++++ b/rules.json
+@@ -97,6 +97,23 @@
+         "#adp-similar-apps",
+         "main > div:last-child:has(a[href^=\"https://admin.shopify.com/signup\"])"
+       ]
++    },
++    {
++      "host": "datarade.ai",
++      "path": "/data-products/",
++      "stylesheets": true,
++      "pageType": "article",
++      "remove": [
++        ".product-hero__header-actions",
++        ".provider__trust-subheader",
++        ".samples-display__request-access",
++        ".checked-tag-group__item:not(.active)",
++        ".pricing-plan__base-price",
++        ".product-content__pricing-cta",
++        "section.content-section:has(.search-tag)",
++        "section.content-section:has(.product-card) > h2",
++        ".product-sidebar"
++      ]
+     }
+   ]
+ }
+diff --git a/tests/rules.bats b/tests/rules.bats
+index 16f3f92..704f213 100644
+--- a/tests/rules.bats
++++ b/tests/rules.bats
+@@ -58,6 +58,18 @@ fetch_with_rules() {
+   done
+ }
+ 
++@test "datarade data product returns only the product as clean Markdown" {
++  fetch_with_rules "https://datarade.ai/data-products/google-search-engine-ranking-data-1bn-serps-monthly-100-iglg-networks"
++  [[ "$output" == $'# Google Search Engine Ranking Data - 1Bn+ SERPs Monthly'*$'\n\n[IGLG Networks](/data-providers/iglg-networks/profile)\n\n'* ]]
++  for part in $'\n\nCore Data Extraction Capabilities\\\n' $'\n\n## Pricing\n\n' '$225 / 1000000 SERPs' $'\n\n## Frequently asked questions\n\n'; do
++    [[ "$output" == *"$part"* ]]
++  done
++  # Small Business is an inactive company size on this product.
++  for chrome in "Contact Provider" "Save for later" "Sign In To Preview Data" "xxxxxxxxxx" "Verified Data Provider" "Request detailed pricing" "Related Products" "Related Searches" "Report this product" "Trusted by" "Small Business" '$250' "[#"; do
++    [[ "$output" != *"$chrome"* ]]
++  done
++}
++
+ @test "x profile returns bio, pinned post, and recent posts" {
+   fetch_with_rules "https://x.com/can1357"
+   [[ "$output" == *"I break software for a living"* ]]

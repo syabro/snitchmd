@@ -264,13 +264,20 @@ network fetching.
   - the check URLs return 4,932, 3,732 and 3,514 chars: the app name as H1, the summary, the description once, pricing plans, reviews with replies, support, developer and launch date. Reviews pages (`/<app>/reviews`) are not targeted and come out unchanged by the rule
   - not covered: review and reply texts that the page's script cuts with ` ...` until "Show more" is clicked; per-review star ratings
 
-- [ ] SIT-030 Return clean valid Markdown for Datarade data product pages		#extraction
+- [x] SIT-030 Return clean valid Markdown for Datarade data product pages		#extraction
   Datarade product pages (`datarade.ai/data-products/<slug>`) return only the data product as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://datarade.ai/data-products/google-search-engine-ranking-data-1bn-serps-monthly-100-iglg-networks`
   - `https://datarade.ai/data-products/10-000-hours-of-german-multi-speaker-conversation-audio-fu-avant-garde`
   - `https://datarade.ai/data-products/1-6m-brazilian-companies-5x-better-quality-brazilian-of-b2-xverum`
+
+  **Implemented:**
+  - a `datarade.ai` rule for `/data-products/` drops the Contact / Save buttons, the rating and verified badge, the sign-in-gated sample preview, inactive company sizes and delivery options, the struck list price (the Datarade price stays), the pricing CTA, Related Searches, the Related Products heading and the sidebar (report link, second price box, provider card)
+  - new rule field `stylesheets`: loads the page's external stylesheets, so the description, shown by the site's CSS with `white-space: pre-line`, keeps its lines; `--load-resources` on the command line wins. `fetch` still loads no stylesheets without such a rule
+  - new rule field `pageType` (rs-trafilatura's page types): rs-trafilatura classifies these pages as `product` (always on a page without related products) and its product profile extracts `.product-content`, a column without the H1 and the provider; the rule sets `article`. The related product cards stay in the page: rs-trafilatura drops them by their `related` id, and binaries without `pageType` keep the hero only while they are there
+  - the check URLs return about 11,850, 10,767 and 12,051 chars (was 14,778, 12,962 and 23,240): the product name as H1, the provider, facts, data dictionary, description with its lines, countries, volume, pricing, sizes, quality, delivery, use cases, categories and FAQ
+  - not covered: a link that wraps a heading still converts to invalid Markdown (it was in the sidebar, now removed); the FAQ keeps its "similar products" answer; the country list is one country per line
 
 - [ ] SIT-031 Return clean valid Markdown for Capterra review pages		#extraction
   Capterra review pages (`capterra.com/p/<id>/<product>/reviews/`) return only the product reviews as clean valid Markdown.

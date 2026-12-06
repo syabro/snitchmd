@@ -1,0 +1,2 @@
+Review scope is uncommitted changes over 3595151 in rules.json, tests/rules.bats, docs/design.md, the five engine files listed in the request, and generated patches/lightpanda.patch. I will compare them with SIT-030 and the supervisor decisions.
+VERDICT: nothing to delete

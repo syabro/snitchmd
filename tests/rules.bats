@@ -58,6 +58,18 @@ fetch_with_rules() {
   done
 }
 
+@test "datarade data product returns only the product as clean Markdown" {
+  fetch_with_rules "https://datarade.ai/data-products/google-search-engine-ranking-data-1bn-serps-monthly-100-iglg-networks"
+  [[ "$output" == $'# Google Search Engine Ranking Data - 1Bn+ SERPs Monthly'*$'\n\n[IGLG Networks](/data-providers/iglg-networks/profile)\n\n'* ]]
+  for part in $'\n\nCore Data Extraction Capabilities\\\n' $'\n\n## Pricing\n\n' '$225 / 1000000 SERPs' $'\n\n## Frequently asked questions\n\n'; do
+    [[ "$output" == *"$part"* ]]
+  done
+  # Small Business is an inactive company size on this product.
+  for chrome in "Contact Provider" "Save for later" "Sign In To Preview Data" "xxxxxxxxxx" "Verified Data Provider" "Request detailed pricing" "Related Products" "Related Searches" "Report this product" "Trusted by" "Small Business" '$250' "[#"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]

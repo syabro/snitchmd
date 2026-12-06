@@ -102,6 +102,15 @@ that matches nothing falls back to the whole page. `remove` also reaches into sh
 Reddit renders its ads. The cache key includes a digest of the rules file, so a new or changed rule
 invalidates cached results.
 
+Rule fields: `host`, `path`, `waitFor` (`selector`, `minCount`), `content`, `remove`,
+`stylesheets` and `pageType`. `fetch` does not load external stylesheets, so text that the site's
+CSS shows with its line breaks (`white-space: pre-line`) reaches the extractor as one line.
+`stylesheets: true` loads them for the matching pages; `--load-resources` on the command line wins
+over it. `pageType` (`article`, `forum`, `product`, `collection`, `listing`, `documentation`,
+`service`) replaces rs-trafilatura's page classifier: on Datarade product pages it guesses
+`product`, and that profile extracts `.product-content`, a column without the page's H1. An
+unknown `pageType` value makes the file invalid. Older binaries ignore both fields.
+
 ## Findings
 
 ### Fingerprint gaps left

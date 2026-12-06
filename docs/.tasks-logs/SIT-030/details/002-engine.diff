@@ -1,0 +1,445 @@
+--- a/src/lightpanda.zig
++++ b/src/lightpanda.zig
+@@ -200,9 +200,12 @@
+     wait_for: ?site_rules.WaitFor = null,
+     content: ?[:0]const u8 = null,
+     remove: []const [:0]const u8 = &.{},
++    stylesheets: bool = false,
++    page_type: ?trafilatura.PageType = null,
+ 
+     fn any(self: RuleOpts) bool {
+-        return self.wait_for != null or self.content != null or self.remove.len > 0;
++        return self.wait_for != null or self.content != null or self.remove.len > 0 or
++            self.stylesheets or self.page_type != null;
+     }
+ };
+ 
+@@ -214,8 +217,19 @@
+     if (!has_wait) opts.rule.wait_for = rule.waitFor;
+     if (opts.selector == null) opts.rule.content = rule.content;
+     opts.rule.remove = rule.remove;
++    opts.rule.stylesheets = rule.stylesheets;
++    opts.rule.page_type = rule.pageType;
+ }
+ 
++/// snitchmd: the sub-resources a session loads, with stylesheets added when
++/// the site rule asks for them. `--load-resources` on the command line
++/// (`given` not empty) wins over the rule.
++fn withRuleResources(given: Config.LoadResources, rule: RuleOpts) Config.LoadResources {
++    var resources = given;
++    if (rule.stylesheets and given == Config.LoadResources{}) resources.stylesheet = true;
++    return resources;
++}
++
+ fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
+     return .{
+         .reason = .address_bar,
+@@ -278,6 +292,7 @@
+ 
+     // Stash scripts user want to inject.
+     session.inject_scripts = opts.inject_script.items;
++    session.load_resources = withRuleResources(session.load_resources, opts.rule);
+ 
+     // One page per url. `PageHandle.frame()` always re-resolves the live frame,
+     // so the handles stay valid across navigate / wait. The Runner's wait paths
+@@ -694,7 +709,11 @@
+     const state = try RenderTree.resolve(arena.allocator(), try dumpRoot(frame, opts), opts.dump.strip, frame);
+     switch (mode) {
+         .html => try dump.render(state, opts.dump, writer, frame),
+-        .markdown => try trafilatura.render(arena.allocator(), state, opts.dump, opts.extract, writer, frame),
++        .markdown => {
++            var extract = opts.extract;
++            extract.page_type = opts.rule.page_type;
++            try trafilatura.render(arena.allocator(), state, opts.dump, extract, writer, frame);
++        },
+         .markdown_full => try markdown.dump(state, .{ .max_bytes = opts.dump.max_bytes }, writer, frame),
+         .png => {
+             _ = try screenshot.png(arena.allocator(), state, pngOpts(frame), writer, frame);
+@@ -1276,8 +1295,128 @@
+         \\September 8, 2017
+         \\
+     , aw.written());
++}
++
++/// The shipped datarade rule's Markdown for snitchmd/datarade_product.html,
++/// after `extra` is removed as well.
++fn dataradeMarkdown(extra: []const [:0]const u8) ![]const u8 {
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    var opts: FetchOpts = .{ .dump = .{} };
++    applySiteRule(&opts, site_rules.match(try site_rules.parse(testing.arena_allocator, bytes), "https://datarade.ai/data-products/company-data-acme").?);
++
++    const session = testing.test_session;
++    const before = session.load_resources;
++    session.load_resources = withRuleResources(.{}, opts.rule);
++    defer session.load_resources = before;
++    var page = try testing.pageTest("snitchmd/datarade_product.html", .{});
++    defer page.close();
++    const frame = page.frame().?;
++    try removeMatching(frame, opts.rule.remove);
++    try removeMatching(frame, extra);
++
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, opts, frame, false, &aw.writer);
++    return aw.written();
+ }
+ 
++test "fetch: the shipped datarade rule keeps only the data product" {
++    // The description's line breaks come from the linked stylesheet
++    // (`white-space: pre-line`), which loads because the rule asks for it.
++    try testing.expectString(
++        \\# Company Data - 1M+ Verified Company Profiles
++        \\
++        \\[Acme Data](/data-providers/acme-data/profile)
++        \\
++        \\Volume
++        \\
++        \\1M
++        \\
++        \\Company Profiles
++        \\
++        \\Coverage
++        \\
++        \\2
++        \\
++        \\Countries
++        \\
++        \\## Data Dictionary
++        \\
++        \\\[Sample\] Acme Companies
++        \\
++        \\| Attribute    | Type   | Example              |
++        \\| ------------ | ------ | -------------------- |
++        \\| company_name | String | StackQL Studios      |
++        \\| industry     | String | Software Development |
++        \\| country_code | String | au                   |
++        \\
++        \\## Description
++        \\
++        \\Acme's company database delivers firmographic insights for B2B lead generation, marketing, and sales across two countries.
++        \\
++        \\What you get with Acme's company data:\
++        \\✔ 1M+ Verified Companies – Covering startups, SMEs, and corporations.\
++        \\✔ 40+ Firmographic Attributes – Industry, location, size, founding year.
++        \\
++        \\Please note: This dataset does not include personal information.
++        \\
++        \\## Country Coverage
++        \\
++        \\Europe (2)
++        \\
++        \\Germany
++        \\
++        \\France
++        \\
++        \\## Pricing
++        \\
++        \\10% discount if you buy via Datarade
++        \\
++        \\| License          | Starts at         |
++        \\| ---------------- | ----------------- |
++        \\| One-off purchase | $5,400 / purchase |
++        \\| Monthly License  | Not available     |
++        \\
++        \\## Suitable Company Sizes
++        \\
++        \\Medium-sized Business
++        \\
++        \\Enterprise
++        \\
++        \\## Delivery
++        \\
++        \\Methods
++        \\
++        \\S3 Bucket
++        \\
++        \\REST API
++        \\
++        \\## Categories
++        \\
++        \\[Company Data](/data-categories/company-data) [Firmographic Data](/data-categories/firmographic-data)
++        \\
++        \\## Frequently asked questions
++        \\
++        \\Who can use Company Data?
++        \\
++        \\This product is best suited if you're a Medium-sized Business or Enterprise looking for Company Data.
++        \\
++        \\Which countries does Company Data cover?
++        \\
++        \\This product includes data covering 2 countries like Germany and France. Acme Data is headquartered in Germany.
++        \\
++    , try dataradeMarkdown(&.{}));
++}
++
++test "fetch: the shipped datarade rule keeps the hero on a page without related products" {
++    // rs-trafilatura classifies such a page as a product and extracts only
++    // `.product-content`, without the H1; the rule's pageType keeps the hero.
++    const md = try dataradeMarkdown(&.{".product-card"});
++    try testing.expect(std.mem.startsWith(u8, md, "# Company Data - 1M+ Verified Company Profiles\n\n[Acme Data](/data-providers/acme-data/profile)\n\n"));
++}
++
+ test "fetch: shipped remove rules strip clutter without dropping article links" {
+     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+     defer arena.deinit();
+@@ -1378,8 +1517,22 @@
+     var scripted: FetchOpts = .{ .dump = .{}, .script = "1" };
+     applySiteRule(&scripted, &rule);
+     try testing.expectEqual(null, scripted.rule.wait_for);
++
++    var typed: FetchOpts = .{ .dump = .{} };
++    applySiteRule(&typed, &.{ .host = "e.com", .path = "/", .stylesheets = true, .pageType = .article });
++    try testing.expect(typed.rule.stylesheets);
++    try testing.expectEqual(.article, typed.rule.page_type.?);
++    try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .rule = typed.rule }));
+ }
+ 
++test "fetch: a rule's stylesheets load unless --load-resources is given" {
++    const rule: RuleOpts = .{ .stylesheets = true };
++    try testing.expect(withRuleResources(.{}, rule).stylesheet);
++    try testing.expectEqual(Config.LoadResources{ .image = true }, withRuleResources(.{ .image = true }, rule));
++    try testing.expectEqual(Config.LoadResources{ .none = true }, withRuleResources(.{ .none = true }, rule));
++    try testing.expectEqual(Config.LoadResources{}, withRuleResources(.{}, .{}));
++}
++
+ test "fetch: followMarkdownAlternates keeps a page that failed" {
+     const session = testing.test_session;
+     defer session.closeAllPages();
+--- a/src/site_rules.zig
++++ b/src/site_rules.zig
+@@ -10,6 +10,7 @@
+ const URL = @import("browser/URL.zig");
+ const SelectorParser = @import("browser/webapi/selector/Parser.zig");
+ const Updater = @import("Updater.zig");
++const trafilatura = @import("browser/trafilatura.zig");
+ 
+ const Allocator = std.mem.Allocator;
+ const Sha256 = std.crypto.hash.sha2.Sha256;
+@@ -43,6 +44,11 @@
+     waitFor: ?WaitFor = null,
+     content: ?[:0]const u8 = null,
+     remove: []const [:0]const u8 = &.{},
++    /// Loads the page's external stylesheets, so CSS that keeps text line
++    /// breaks (`white-space: pre-line`) reaches the extractor.
++    stylesheets: bool = false,
++    /// rs-trafilatura's extraction profile, instead of its classifier's guess.
++    pageType: ?trafilatura.PageType = null,
+ };
+ 
+ pub const Rules = struct {
+@@ -294,6 +300,20 @@
+     try testing.expectError(error.InvalidRule, parse(a, "{\"rules\": [{\"host\": \"e.com\", \"path\": \"a\"}]}"));
+     try testing.expectError(error.InvalidRule, parse(a, "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"waitFor\": {\"selector\": \"li\", \"minCount\": 0}}]}"));
+     try testing.expect(std.meta.isError(parse(a, "{\"rules\": [{\"host\": 1, \"path\": \"/\"}]}")));
++}
++
++test "site_rules: parse reads stylesheets and a known pageType only" {
++    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++
++    const rules = try parse(a, "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"stylesheets\": true, \"pageType\": \"article\"}, {\"host\": \"f.com\", \"path\": \"/\"}]}");
++    try testing.expect(rules.rules[0].stylesheets);
++    try testing.expectEqual(.article, rules.rules[0].pageType.?);
++    try testing.expect(!rules.rules[1].stylesheets);
++    try testing.expectEqual(null, rules.rules[1].pageType);
++
++    try testing.expect(std.meta.isError(parse(a, "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"pageType\": \"blog\"}]}")));
+ }
+ 
+ test "site_rules: match by host and path segments, first rule wins" {
+--- a/src/browser/trafilatura.zig
++++ b/src/browser/trafilatura.zig
+@@ -14,10 +14,16 @@
+     include_images: bool = false,
+     favor_precision: bool = false,
+     favor_recall: bool = false,
++    /// Skips rs-trafilatura's page classifier; null lets it classify.
++    page_type: ?PageType = null,
+     /// snitchmd: filled for the cache, the stderr summary and `--json`.
+     result: ?*Result = null,
+ };
+ 
++/// rs-trafilatura's page types under the names `--json` reports. The values
++/// are the wrapper's codes; 0 there means "classify the page".
++pub const PageType = enum(u8) { article = 1, forum, product, collection, listing, documentation, service };
++
+ /// One page's extraction. Strings are owned by `allocator`.
+ pub const Result = struct {
+     allocator: std.mem.Allocator,
+@@ -63,6 +69,7 @@
+         .include_images = extract.include_images,
+         .favor_precision = extract.favor_precision,
+         .favor_recall = extract.favor_recall,
++        .page_type = if (extract.page_type) |t| @backingInt(t) else 0,
+     });
+     defer trafilatura_free(out);
+ 
+@@ -104,6 +111,7 @@
+     include_images: bool,
+     favor_precision: bool,
+     favor_recall: bool,
++    page_type: u8,
+ };
+ 
+ const Bytes = extern struct {
+--- a/src/rust/trafilatura/src/lib.rs
++++ b/src/rust/trafilatura/src/lib.rs
+@@ -2,6 +2,7 @@
+ // for `--dump markdown`.
+ 
+ use quick_html2md::{html_to_markdown_with_options, MarkdownOptions};
++use rs_trafilatura::page_type::PageType;
+ use rs_trafilatura::{extract_with_options, Options};
+ use std::os::raw::c_uchar;
+ 
+@@ -15,6 +16,8 @@
+     pub include_images: bool,
+     pub favor_precision: bool,
+     pub favor_recall: bool,
++    /// `PageType` code from trafilatura.zig; 0 lets rs-trafilatura classify the page.
++    pub page_type: u8,
+ }
+ 
+ /// Bytes owned by Rust; a null `ptr` means absent.
+@@ -59,6 +62,7 @@
+         include_images: input.include_images,
+         favor_precision: input.favor_precision,
+         favor_recall: input.favor_recall,
++        page_type: page_type(input.page_type),
+         ..Options::default()
+     };
+ 
+@@ -111,6 +115,20 @@
+     }
+ }
+ 
++/// The codes of trafilatura.zig `PageType`, in its order.
++fn page_type(code: u8) -> Option<PageType> {
++    match code {
++        1 => Some(PageType::Article),
++        2 => Some(PageType::Forum),
++        3 => Some(PageType::Product),
++        4 => Some(PageType::Category),
++        5 => Some(PageType::Listing),
++        6 => Some(PageType::Documentation),
++        7 => Some(PageType::Service),
++        _ => None,
++    }
++}
++
+ fn none() -> TrafilaturaBytes {
+     TrafilaturaBytes { ptr: std::ptr::null_mut(), len: 0 }
+ }
+--- /dev/null
++++ b/src/browser/tests/snitchmd/datarade_product.html
+@@ -0,0 +1,107 @@
++<!DOCTYPE html>
++<html>
++<head>
++<title>Company Data - 1M+ Verified Company Profiles | Acme Data | Datarade</title>
++<link rel="stylesheet" href="data:text/css,.product-content__description%7Bwhite-space:pre-line%7D">
++<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Company Data - 1M+ Verified Company Profiles","offers":{"@type":"Offer","price":"900","priceCurrency":"USD"}}</script>
++</head>
++<body>
++<div id="app" class="data-products__show">
++<header class="dtrd-navbar"><nav class="navbar__menu"><a href="/search/products">Browse Datasets</a> <a href="/search/providers">Browse Providers</a> <a href="/chat">AI Chat</a></nav></header>
++<main>
++<div class="page-content page-content--top-reset">
++  <div class="breadcrumbs container flex space-between"><a href="/">Home</a><a href="/data-categories/company-data">Company Data</a></div>
++  <div class="product-hero">
++    <div class="container">
++      <div><div class="product-hero__header">
++        <div class="product-hero__header-content"><div class="product-hero__header-content-title">
++          <h1 class="product-hero__header-content-title-name">Company Data - 1M+ Verified Company Profiles</h1>
++          <div class="product-hero__header-content-title-provider">
++            <a class="provider" href="/data-providers/acme-data/profile">Acme Data</a>
++            <div class="provider__trust-subheader"><a class="provider__rating-summary" href="#provider-profile-reviews"><span class="provider__rating-summary-score">5.0</span><span class="provider__rating-summary-count">(1)</span></a><span class="provider-verified-badge">Verified Data Provider</span></div>
++          </div>
++        </div></div>
++        <div class="product-hero__header-actions">
++          <a class="product-sidebar__cta button" href="/inquiries/new?inquiry%5Bintent_ids%5D%5B%5D=info"><span>Contact Provider</span></a>
++          <a class="product-sidebar__cta button" href="/users/sign-up"><span>Save for later</span></a>
++        </div>
++      </div></div>
++      <div class="tablet-1-col m-t-md"><div class="product-hero_samples_container"><div class="samples-display"><div class="samples-display__request-access">
++        <table class="full-width"><thead><tr><th>company_name</th><th>industry</th><th>country_code</th></tr></thead>
++        <tbody><tr><td>xxxxxxxxxx</td><td>Xxxxxxxxx</td><td>xxxxxx</td></tr><tr><td>Xxxxxx</td><td>xxxxxxxxxx</td><td>Xxxxx</td></tr></tbody></table>
++        <div class="samples-display__request-access-overlay"><a class="samples-display__request-access-button" href="/users/sign-up">Sign In To Preview Data</a></div>
++      </div></div></div></div>
++    </div>
++  </div>
++  <div class="product-main-area"><div class="container"><div class="product-main-area__grid">
++    <div class="product-content">
++      <div class="dataset__facts">
++        <div class="dataset__fact"><div class="dataset__fact-name">Volume</div><div class="dataset__fact-value">1M</div><div class="dataset__fact-label">Company Profiles</div></div>
++        <div class="dataset__fact"><div class="dataset__fact-name">Coverage</div><div class="dataset__fact-value">2</div><div class="dataset__fact-label">Countries</div></div>
++      </div>
++      <section class="content-section"><h2 class="header">Data Dictionary</h2><div><div class="dtrd-accordion data-dictionary">
++        <div class="title active">[Sample] Acme Companies</div>
++        <div class="content active"><div class="data-dictionary-container table-responsive"><table class="table">
++          <thead><tr><th>Attribute</th><th>Type</th><th>Example</th></tr></thead>
++          <tbody><tr><td>company_name</td><td>String</td><td>StackQL Studios</td></tr><tr><td>industry</td><td>String</td><td>Software Development</td></tr><tr><td>country_code</td><td>String</td><td>au</td></tr></tbody>
++        </table></div></div>
++      </div></div></section>
++      <section class="content-section"><h2 class="header">Description</h2><div>
++        <div class="product-content__short-description">Acme's company database delivers firmographic insights for B2B lead generation, marketing, and sales across two countries.</div>
++        <div class="product-content__description">What you get with Acme's company data:
++✔ 1M+ Verified Companies – Covering startups, SMEs, and corporations.
++✔ 40+ Firmographic Attributes – Industry, location, size, founding year.
++
++Please note: This dataset does not include personal information.</div>
++      </div></section>
++      <section class="content-section"><h2 class="header">Country Coverage</h2><div><div class="dtrd-accordion countries">
++        <div class="title">Europe (2)</div>
++        <div class="content"><div class="grid-two-columns tablet-1-col"><div>Germany</div><div>France</div></div></div>
++      </div></div></section>
++      <section class="content-section"><h2 class="header">Pricing</h2><div><div class="product-content__pricing">
++        <div class="product-content__pricing-info product-content__pricing-info--positive"><span>10% discount if you buy via Datarade</span></div>
++        <div class="table-responsive table-responsive--bordered"><table class="table"><thead><tr><th>License</th><th>Starts at</th></tr></thead><tbody>
++          <tr><th>One-off purchase</th><td><div class="pricing-plan pricing-plan--inline"><div class="pricing-plan__quote"><span class="pricing-plan__base-price">$6,000</span><span class="pricing-plan__price">$5,400<span class="pricing-plan__unit"> / purchase</span></span></div></div></td></tr>
++          <tr><th>Monthly License</th><td>Not available</td></tr>
++        </tbody></table></div>
++        <div class="product-content__pricing-cta"><a href="/inquiries/new?inquiry%5Bintent_ids%5D%5B%5D=pricing">Request detailed pricing</a></div>
++      </div></div></section>
++      <section class="content-section"><h2 class="header">Suitable Company Sizes</h2><div><div class="checked-tag-group">
++        <div class="checked-tag-group__item"><span>Small Business</span></div>
++        <div class="checked-tag-group__item active"><span>Medium-sized Business</span></div>
++        <div class="checked-tag-group__item active"><span>Enterprise</span></div>
++      </div></div></section>
++      <section class="content-section"><h2 class="header">Delivery</h2><div><div class="product-content__delivery">
++        <div class="product-content__delivery-header">Methods</div>
++        <div class="checked-tag-group"><div class="checked-tag-group__item active">S3 Bucket</div><div class="checked-tag-group__item active">REST API</div></div>
++      </div></div></section>
++      <section class="content-section"><h2 class="header">Categories</h2><div><div class="product-content__categories">
++        <a class="tag-label tag-label--green" href="/data-categories/company-data"><span>Company Data</span></a>
++        <a class="tag-label tag-label--green" href="/data-categories/firmographic-data"><span>Firmographic Data</span></a>
++      </div></div></section>
++      <section class="content-section"><h2 class="header">Related Searches</h2><div><div class="product-content__related_searches"><div class="search-tags-collection">
++        <a class="search-tag" href="/search/products/company-apis">company apis</a><a class="search-tag" href="/search/products/firmographic-datasets">firmographic datasets</a>
++      </div></div></div></section>
++      <section class="content-section"><h2 class="header">Related Products</h2><div><div class="grid-two-columns tablet-1-col">
++        <a class="product-card product-card--vertical" id="products_related_product_card_1" href="/data-products/b2b-data-850m-records"><div class="product-card--vertical__content"><div class="product-card__header"><h3 class="product-card--vertical__title">B2B Data | 850M+ Person and Company Records</h3><div class="product-card__subtitle"><span class="product-card--vertical__subtitle__author">by Other Data</span></div></div><div class="product-card__body"><div class="card__section"><div class="card__section__item">USA</div><div class="card__section__item">UK</div></div></div></div><div class="card--vertical__footer"><div class="card-cta-button"><span>View Product</span></div></div></a>
++        <a class="product-card product-card--vertical" id="products_related_product_card_2" href="/data-products/firmographic-b2b-data"><div class="product-card--vertical__content"><div class="product-card__header"><h3 class="product-card--vertical__title">Firmographic B2B Data | 54M company profiles</h3><div class="product-card__subtitle"><span class="product-card--vertical__subtitle__author">by Third Data</span></div></div><div class="product-card__body"><div class="card__section"><div class="card__section__item">Germany</div></div></div></div><div class="card--vertical__footer"><div class="card-cta-button"><span>View Product</span></div></div></a>
++      </div></div></section>
++      <section class="content-section"><h2 class="header">Frequently asked questions</h2><div><div class="dtrd-faq dtrd-faq--static">
++        <div class="dtrd-faq__qa-wrapper"><p class="dtrd-faq__question">Who can use Company Data?</p><p class="dtrd-faq__answer">This product is best suited if you're a Medium-sized Business or Enterprise looking for Company Data.</p></div>
++        <div class="dtrd-faq__qa-wrapper"><p class="dtrd-faq__question">Which countries does Company Data cover?</p><p class="dtrd-faq__answer">This product includes data covering 2 countries like Germany and France. Acme Data is headquartered in Germany.</p></div>
++      </div></div></section>
++    </div>
++    <div class="product-sidebar">
++      <div class="one-column-grid m-b-xs">
++        <div class="flex justify-center"><a class="flex items-center" href="https://datarade.ai/company/content-report-form">Report this product</a></div>
++        <div class="modern-card request-sidebar__trust"><div class="product-price-box"><div class="pricing-plan"><div class="pricing-plan__label">Starts at</div><div class="pricing-plan__quote"><span class="pricing-plan__base-price">$1,000</span><span class="pricing-plan__price">$900<span class="pricing-plan__unit"> / month</span></span></div></div></div></div>
++        <div class="modern-card request-sidebar__trust"><div class="provider-details"><a class="header" href="/data-providers/acme-data/profile"><h3>Acme Data</h3><div>The company data platform</div></a><div class="provider-details__features"><div class="provider-details__feature">Verified Provider</div></div></div></div>
++      </div>
++    </div>
++  </div></div></div>
++</div>
++</main>
++<footer><div class="container"><div class="footer__layout">Datarade is the leading AI data marketplace. <a href="/about">About</a></div></div></footer>
++</div>
++</body>
++</html>

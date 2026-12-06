@@ -97,6 +97,23 @@
         "#adp-similar-apps",
         "main > div:last-child:has(a[href^=\"https://admin.shopify.com/signup\"])"
       ]
+    },
+    {
+      "host": "datarade.ai",
+      "path": "/data-products/",
+      "stylesheets": true,
+      "pageType": "article",
+      "remove": [
+        ".product-hero__header-actions",
+        ".provider__trust-subheader",
+        ".samples-display__request-access",
+        ".checked-tag-group__item:not(.active)",
+        ".pricing-plan__base-price",
+        ".product-content__pricing-cta",
+        "section.content-section:has(.search-tag)",
+        "section.content-section:has(.product-card) > h2",
+        ".product-sidebar"
+      ]
     }
   ]
 }
