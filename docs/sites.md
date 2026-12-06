@@ -226,28 +226,90 @@ network fetching.
   - `snitchmd https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/` now returns the post and all 25 SSR comments (10,854 chars, quality 0.75, no `alb.reddit.com` ad links); the remaining comments stay behind Reddit's lazy-loaded "more replies" links
   - unassigned light-DOM children of real shadow hosts remain omitted
 
-- [ ] SIT-027 Clean up Markdown extraction on Upwork job pages		#extraction
-  Fetching an Upwork job URL returns a single clean copy of the job description and listing metadata.
+- [ ] SIT-027 Return clean valid Markdown for Upwork job pages		#extraction
+  Upwork job pages (`upwork.com/freelance-jobs/apply/<slug>`) return only the job post as clean valid Markdown.
 
-  `snitchmd --no-cache https://www.upwork.com/freelance-jobs/apply/TikTok-LIVE-Data-Extraction-Automation-Developer-High-Volume-Data-Collection_~022121010459252528634` currently returns 21,586 characters (`title=""`, `quality=null`, served via Upwork's `text/markdown` response) with heavy noise:
-  - the full job description appears three times (in the YAML frontmatter `description`, in the `Summary` body, and inside a trailing `schema.org` `JobPosting` JSON-LD block)
-  - the JSON-LD block dumps an `applicantLocationRequirements` array of ~240 countries
-  - similar-jobs cards and Upwork marketing/signup blocks follow the listing ("Explore similar jobs on Upwork", "How it works", "About Upwork", "Find the best freelance jobs", "Trusted by", login/signup CTAs)
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://www.upwork.com/freelance-jobs/apply/TikTok-LIVE-Data-Extraction-Automation-Developer-High-Volume-Data-Collection_~022121010459252528634`
 
-  DoD:
-  - `snitchmd --no-cache https://www.upwork.com/freelance-jobs/apply/TikTok-LIVE-Data-Extraction-Automation-Developer-High-Volume-Data-Collection_~022121010459252528634` returns the job title, job description once, and listing metadata (budget/terms, skills, activity, client info)
-  - the output excludes the duplicated frontmatter and JSON-LD copies, the country list dump, similar-jobs cards, and Upwork marketing/signup sections
+- [ ] SIT-028 Return clean valid Markdown for Reddit post pages		#extraction
+  Reddit post pages (`reddit.com/r/<sub>/comments/<id>/<slug>/`) return only the post and its comments as clean valid Markdown.
 
-- [ ] SIT-028 Clean up Reddit post Markdown formatting and ad/UI clutter		#extraction
-  Reddit post URLs output valid Markdown paragraphs, headings, and links for the post and comments.
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://www.reddit.com/r/DigitalMarketing/comments/1qzyxik/breaking_down_tool_for_tiktok/`
 
-  `snitchmd --no-cache https://www.reddit.com/r/DigitalMarketing/comments/1qzyxik/breaking_down_tool_for_tiktok/` extracts the post and comments (`quality=0.75`, 3,073 chars), but the Markdown is malformed and includes non-content noise:
-  - raw HTML indentation and newlines split headings (`#\n    Breaking Down Tool for TikTok`), stretch links across multiple lines with empty `[](...)` / `[  ](...)` anchors, and indent every post paragraph by 6 spaces (turning the post body into indented code blocks in Markdown renderers)
-  - an inline promoted video ad (`MetaforDevelopers`, `0:00 / 0:00`) between the post and comments slips past the current `a[href^="https://alb.reddit.com/"]` rule
-  - comment-section UI chrome leaks into the text (`Sort by:`, `Open comment sort options`, `Comments Section`, `Vote`)
-  - `final_url` retains Reddit's JS-challenge query parameters (`?solution=...&js_challenge=1&jsc_token=...&jsc_orig_r=`)
+- [ ] SIT-029 Return clean valid Markdown for Shopify App Store listings		#extraction
+  Shopify App Store app pages (`apps.shopify.com/<app>`) return only the app listing as clean valid Markdown.
 
-  DoD:
-  - `snitchmd --no-cache https://www.reddit.com/r/DigitalMarketing/comments/1qzyxik/breaking_down_tool_for_tiktok/` outputs a valid single-line heading, unindented Markdown paragraphs, and intact links for the post and comments
-  - the output excludes the promoted video ad block and comment-section UI chrome (`Sort by`, `Open comment sort options`, `Vote`)
-  - existing Reddit post and feed behavior (`SIT-020`, `SIT-025`) keeps working without regression
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://apps.shopify.com/pricemole`
+  - `https://apps.shopify.com/supermetrics`
+  - `https://apps.shopify.com/1-click-bundle-builder`
+
+- [ ] SIT-030 Return clean valid Markdown for Datarade data product pages		#extraction
+  Datarade product pages (`datarade.ai/data-products/<slug>`) return only the data product as clean valid Markdown.
+
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://datarade.ai/data-products/google-search-engine-ranking-data-1bn-serps-monthly-100-iglg-networks`
+  - `https://datarade.ai/data-products/10-000-hours-of-german-multi-speaker-conversation-audio-fu-avant-garde`
+  - `https://datarade.ai/data-products/1-6m-brazilian-companies-5x-better-quality-brazilian-of-b2-xverum`
+
+- [ ] SIT-031 Return clean valid Markdown for Capterra review pages		#extraction
+  Capterra review pages (`capterra.com/p/<id>/<product>/reviews/`) return only the product reviews as clean valid Markdown.
+
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://www.capterra.com/p/150854/Apify/reviews/`
+  - `https://www.capterra.com/p/202311/Coupler-io/reviews/`
+  - `https://www.capterra.com/p/166110/Iconosquare/reviews/`
+
+- [ ] SIT-032 Return clean valid Markdown for n8n integration and workflow pages		#extraction
+  n8n integration (`n8n.io/integrations/...`) and workflow template (`n8n.io/workflows/<id>-<slug>/`) pages return only their own content as clean valid Markdown.
+
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://n8n.io/integrations/shopify/and/whatsapp-business-cloud/`
+  - `https://n8n.io/workflows/8225-track-weekly-keyword-rankings-with-google-serp-serper-api-and-google-sheets/`
+  - `https://n8n.io/workflows/5831-automate-support-qa-reviews-with-intercom-gpt-and-google-sheets/`
+
+- [ ] SIT-033 Return clean valid Markdown for Freelancer project pages		#extraction
+  Freelancer project pages (`freelancer.com/projects/<category>/<slug>`) return only the job post as clean valid Markdown.
+
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://www.freelancer.com/projects/project-management/Skilled-Trades-Candidate-Sourcing`
+  - `https://www.freelancer.com/projects/shopify-development/Set-Shopify-Bundles`
+  - `https://www.freelancer.com/projects/data-scraping/youtube-business-leads-scrape`
+
+- [ ] SIT-034 Return clean valid Markdown for Clay integration and template pages		#extraction
+  Clay integration (`clay.com/integrations/...`) and template (`clay.com/templates/<slug>`) pages return only their own content as clean valid Markdown.
+
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://www.clay.com/integrations/action/create-personalized-landing-page-prismic`
+  - `https://www.clay.com/templates/auto-generate-personalized-landing-pages-for-all-prospects`
+  - `https://www.clay.com/templates/automate-pre-meeting-notes-in-notion`
+
+- [ ] SIT-035 Return clean valid Markdown for Apify actor pages		#extraction
+  Apify actor pages (`apify.com/<author>/<actor>`) return only the actor's own content as clean valid Markdown.
+
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://apify.com/foxlabs/company-enrichment`
+  - `https://apify.com/foxlabs/producthunt-launch-leads`
+
+- [ ] SIT-036 Return clean valid Markdown for Shopify Community threads		#extraction
+  Shopify Community threads (`community.shopify.com/t/<slug>/<id>`) return only the discussion as clean valid Markdown.
+
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://community.shopify.com/t/image-alt-text-bulk-editing/416660`
+  - `https://community.shopify.com/t/best-app-for-bulk-uploading-resizing-images/54918`
+
+- [ ] SIT-037 Return clean valid Markdown for G2 documentation pages		#extraction
+  G2 documentation pages (`documentation.g2.com/docs/<slug>`) return only the article as clean valid Markdown.
+
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://documentation.g2.com/docs/buyer-intent-data-reference`
+  - `https://documentation.g2.com/`
+
+- [ ] SIT-038 Return clean valid Markdown for shopify.dev API reference pages		#extraction
+  shopify.dev API reference pages (`shopify.dev/docs/api/...`) return only the reference article as clean valid Markdown.
+
+  DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
+  - `https://shopify.dev/docs/api/admin-graphql/latest/mutations/fileUpdate`
+  - `https://shopify.dev/docs/api/admin-graphql/latest/mutations/collectionUpdate`
