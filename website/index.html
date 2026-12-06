@@ -157,6 +157,10 @@
     }
     .pillar {
       min-width: 0;
+      /* Band colour at 0.9 hides the ASCII field that the pointer stirs up under the text. */
+      background: color-mix(in srgb, var(--bg-alt) 90%, transparent);
+      /* Fades the backing out over 10px beyond the block edge. */
+      box-shadow: 0 0 10px 5px color-mix(in srgb, var(--bg-alt) 90%, transparent);
     }
     .pillar-title {
       margin: 0 0 10px;
@@ -1263,7 +1267,7 @@ The first step is to decide what to work on<span class="tok-dim">...</span></pre
   </script>
 
   <script type="module">
-    import { background, drift } from "./ascii-drift.js";
+    import { background, estuary } from "./ascii-estuary.js";
 
     const band = document.querySelector(".band-pillars");
     if (band) {
@@ -1282,13 +1286,16 @@ The first step is to decide what to work on<span class="tok-dim">...</span></pre
       document.fonts?.addEventListener?.("loadingdone", mark);
 
       background(band, {
-        preset: drift,
+        preset: estuary,
         clear: read,
-        clearPadding: 14,
-        clearSoftness: 16,
-        clearStrength: 1,
-        opacity: 0.45,
-        cursor: false,
+        clearPadding: 20,
+        clearSoftness: 10,
+        clearStrength: 0.8,
+        cellSize: 10,
+        speed: 2.9,
+        //charset: " .:-=+*#%@",
+        opacity: 1,
+        cursor: 'fluid',
         lazy: false,
       });
     }
