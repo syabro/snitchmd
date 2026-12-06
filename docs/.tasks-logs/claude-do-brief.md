@@ -71,6 +71,12 @@ Each task is a business requirement: `snitchmd <url>` on a class of pages return
 - More HTML-path defects, not fixed: nested `<pre>` code comes out empty; rs-trafilatura drops headings whose `id` contains words like legal or login.
 - Do not touch or commit `main_log.md`; it belongs to the supervisor.
 
+## Facts added after SIT-036 (commit 930cb75)
+
+- Two more generic rule fields for Markdown the server sent (see `docs/design.md`): `removeRanges` cuts one run of top-level blocks from a block starting with `from` up to a block starting with `to`; `unwrap` removes a pair of wrapper HTML blocks, keeps what is between them and can cut images there. Code blocks never match. With these and `removeSections`, heading-less junk in served Markdown can be cut too.
+- Before proposing another new rule field, check whether the existing ones (`content`, `remove`, `waitFor`, `stylesheets`, `pageType`, `exactPath`, `removeSections`, `removeRanges`, `unwrap`) already do the job. Six fields were added in this batch; a seventh needs a clear reason in the plan.
+- A rule that uses a field old binaries know (for example `removeSections`) together with new ones can damage output on those binaries. Check each new rule against binaries that know only part of its fields.
+
 ## Hard rules
 
 - Fetch pages only with snitchmd (`dist/snitchmd`). No `curl`, `wget` or other fetchers against target sites, including their CDN assets.
