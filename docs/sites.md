@@ -338,12 +338,19 @@ network fetching.
   - the check URLs return 979, 605 and 488 chars (was 5,874, 4,493 and 4,348)
   - not covered: other `/integrations/...` layouts. The provider page (`/integrations/data-provider/<slug>`) has its hero inside `main` and lists the provider's actions, which the action rule's content would drop; data point pages (`/integrations/data-points/<slug>`) and the index were not checked. They keep clay's own Markdown. "Other actions with <provider>" on action pages is dropped as related links
 
-- [ ] SIT-035 Return clean valid Markdown for Apify actor pages		#extraction
+- [x] SIT-035 Return clean valid Markdown for Apify actor pages		#extraction
   Apify actor pages (`apify.com/<author>/<actor>`) return only the actor's own content as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://apify.com/foxlabs/company-enrichment`
   - `https://apify.com/foxlabs/producthunt-launch-leads`
+
+  **Implemented:**
+  - apify.com answers with its own Markdown: the actor's name, metadata and pricing, the author's README verbatim, the input and output schemas, plus platform sections that are not the actor's: "What's an Apify Actor?", "How to integrate an Actor?" (instructions addressed to AI agents), a Changelog pointer and the generated API client examples. The HTML path is worse (empty code blocks, dropped README headings), so the served Markdown is kept
+  - engine: two generic rule fields. `removeSections` cuts named sections from Markdown the server sent, keeps the Markdown request, and leaves a page with no matching heading byte for byte as sent. `exactPath` matches only paths with exactly the pattern's segments. See `docs/design.md`
+  - an `apify.com` rule for `/*/*/` with `exactPath` removes the four platform sections; name, metadata, pricing, README and schemas stay
+  - the check URLs return 32,161 and 20,923 chars (was 36,853 and 25,442)
+  - not covered: actor sub-pages (`/<author>/<actor>/api`, `/input-schema`, `/changelog`, `/examples/<slug>` and others) keep apify's full Markdown. A README with its own H1 named exactly `# Changelog` or `# API` would lose that section instead of the platform one (none of 36 sampled READMEs has an H1). Raw HTML from the author's README (banner images) stays. If apify stops serving Markdown, the page goes through the HTML path with its defects
 
 - [ ] SIT-036 Return clean valid Markdown for Shopify Community threads		#extraction
   Shopify Community threads (`community.shopify.com/t/<slug>/<id>`) return only the discussion as clean valid Markdown.

@@ -33,8 +33,10 @@ higher.
    whole content as `<span>`: rs-trafilatura drops every `<header>` outside `article`/`main` with the
    section's heading, and every `<button>` with its text, which empties accordion headings. Not
    worked around: rs-trafilatura discards any element whose class contains `widget` (substring
-   match), which drops content in containers such as `code-media-widget`, and it flattens a
-   one-row table into run-together text. A patched copy of quick_html2md
+   match), which drops content in containers such as `code-media-widget`, it flattens a
+   one-row table into run-together text, and it drops a heading whose `id` contains words such as
+   `legal` or `login` (its text stays under the previous heading). A code block written as
+   `<pre><div><pre><code>…` (apify.com) comes out as an empty fence. A patched copy of quick_html2md
    (`src/rust/html2md` in the Lightpanda tree) turns that content into Markdown: blocks start on
    their own line, `<br>` is a hard break, other whitespace collapses as HTML shows it, links
    without text are left out, and headings and code blocks inside a list item stay in it.
@@ -108,14 +110,23 @@ that matches nothing falls back to the whole page. `remove` also reaches into sh
 Reddit renders its ads. The cache key includes a digest of the rules file, so a new or changed rule
 invalidates cached results.
 
-Rule fields: `host`, `path`, `waitFor` (`selector`, `minCount`), `content`, `remove`,
-`stylesheets` and `pageType`. `fetch` does not load external stylesheets, so text that the site's
+Rule fields: `host`, `path`, `exactPath`, `waitFor` (`selector`, `minCount`), `content`, `remove`,
+`stylesheets`, `pageType` and `removeSections`. `path` matches by prefix: `/r/*/` also matches
+`/r/x/comments/…`. `exactPath: true` makes the path match only with exactly the pattern's segments,
+so `/*/*/` matches `/author/actor` and not `/author/actor/api`. `removeSections` lists ATX heading
+lines (`## Title`); from Markdown the server sent itself it cuts each section from that heading to
+the next heading of the same or a higher level. Entries are taken in order, each at its first
+top-level heading after the previous entry's match; headings inside code, HTML blocks, lists and
+quotes do not count (the text is parsed with pulldown-cmark). The kept text is cut from the source,
+not rewritten, so a page with no matching heading comes out byte for byte as sent. Unlike the
+other fields it needs no DOM and keeps the request for Markdown; on an HTML answer it does nothing. `fetch` does not load external stylesheets, so text that the site's
 CSS shows with its line breaks (`white-space: pre-line`) reaches the extractor as one line.
 `stylesheets: true` loads them for the matching pages; `--load-resources` on the command line wins
 over it. `pageType` (`article`, `forum`, `product`, `collection`, `listing`, `documentation`,
 `service`) replaces rs-trafilatura's page classifier: on Datarade product pages it guesses
 `product`, and that profile extracts `.product-content`, a column without the page's H1. An
-unknown `pageType` value makes the file invalid. Older binaries ignore both fields.
+unknown `pageType` value makes the file invalid. Older binaries ignore the fields they do not
+know; a rule left with no known field changes nothing for them.
 
 ## Findings
 
@@ -167,8 +178,9 @@ Bloomberg (PerimeterX) blocked intermittently regardless of client.
 - `fetch --json` reports `bot_challenge` (`cloudflare`, `aws_waf`, `vercel`) and `page_status`
   (JS errors, skipped resources, missing APIs).
 - In its default mode (extracting Markdown without scripts, selectors, injected code, or a matching
-  site rule), `snitchmd URL` requests Markdown directly (`Accept: text/markdown`). If the server returns Markdown (such as
-  cloudflare.com), snitchmd passes it through as is.
+  site rule other than one with only `removeSections`), `snitchmd URL` requests Markdown directly
+  (`Accept: text/markdown`). If the server returns Markdown (such as cloudflare.com), snitchmd
+  passes it through as is, minus the sections a matching rule's `removeSections` names.
 - No `window.chrome`, plugins, WebGL, service workers, `navigator.getBattery`, `getUserMedia`.
 
 ## Alternatives

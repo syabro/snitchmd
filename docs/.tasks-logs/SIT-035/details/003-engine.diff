@@ -1,0 +1,705 @@
+--- a/src/site_rules.zig
++++ b/src/site_rules.zig
+@@ -49,6 +49,12 @@
+     stylesheets: bool = false,
+     /// rs-trafilatura's extraction profile, instead of its classifier's guess.
+     pageType: ?trafilatura.PageType = null,
++    /// ATX heading lines (`## Title`) whose sections are cut from Markdown the
++    /// server sent itself. It does not need the DOM, so unlike the fields
++    /// above it keeps the request for Markdown.
++    removeSections: []const []const u8 = &.{},
++    /// The path must have exactly the pattern's segments, not just start with them.
++    exactPath: bool = false,
+ };
+ 
+ pub const Rules = struct {
+@@ -79,7 +85,7 @@
+     const host = withoutWww(URL.getHostname(url));
+     const path = URL.getPathname(url);
+     for (rules.rules) |*rule| {
+-        if (std.ascii.eqlIgnoreCase(withoutWww(rule.host), host) and pathMatches(rule.path, path)) return rule;
++        if (std.ascii.eqlIgnoreCase(withoutWww(rule.host), host) and pathMatches(rule.path, path, rule.exactPath)) return rule;
+     }
+     return null;
+ }
+@@ -253,6 +259,17 @@
+     }
+     if (rule.content) |content| try checkSelector(arena, content);
+     for (rule.remove) |selector| try checkSelector(arena, selector);
++    for (rule.removeSections) |heading| {
++        if (!isAtxHeading(heading)) return error.InvalidRule;
++    }
++}
++
++/// `#` to `######`, a space, then text, on one line.
++fn isAtxHeading(line: []const u8) bool {
++    const level = std.mem.indexOfNone(u8, line, "#") orelse return false;
++    if (level == 0 or level > 6 or line[level] != ' ') return false;
++    const text = std.mem.trim(u8, line[level..], " ");
++    return text.len > 0 and std.mem.indexOfAny(u8, line, "\r\n") == null;
+ }
+ 
+ fn checkSelector(arena: Allocator, selector: []const u8) !void {
+@@ -261,15 +278,16 @@
+ 
+ /// Compares `/`-separated segments; `*` matches any one segment. The pattern
+ /// matches when its segments run out first, so `/r/*/` also matches
+-/// `/r/programming/comments/…`: put more specific rules first.
+-fn pathMatches(pattern: []const u8, path: []const u8) bool {
++/// `/r/programming/comments/…`: put more specific rules first. With `exact`
++/// the path must have no segments left over.
++fn pathMatches(pattern: []const u8, path: []const u8, exact: bool) bool {
+     var want = std.mem.tokenizeScalar(u8, pattern, '/');
+     var have = std.mem.tokenizeScalar(u8, path, '/');
+     while (want.next()) |segment| {
+         const actual = have.next() orelse return false;
+         if (!std.mem.eql(u8, segment, "*") and !std.mem.eql(u8, segment, actual)) return false;
+     }
+-    return true;
++    return !exact or have.next() == null;
+ }
+ 
+ /// Written straight to stderr: the fetch lowers the log level to errors.
+@@ -338,8 +356,46 @@
+     try testing.expectEqualStrings("#any", content(rules, "http://127.0.0.1:9582/x").?);
+     try testing.expectEqual(null, content(rules, "https://www.reddit.com/user/x"));
+     try testing.expectEqual(null, content(rules, "https://old.example.com/r/programming/"));
++}
++
++test "site_rules: parse reads removeSections headings and exactPath" {
++    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++
++    const rules = try parse(a, "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/*/*/\", \"exactPath\": true, \"removeSections\": [\"# API\", \"###### Deep one\"]}]}");
++    try testing.expect(rules.rules[0].exactPath);
++    try testing.expectEqual(2, rules.rules[0].removeSections.len);
++    try testing.expectEqualStrings("# API", rules.rules[0].removeSections[0]);
++
++    for ([_][]const u8{ "API", "#API", "####### Seven", "# ", "#  ", "# A\\n# B" }) |bad| {
++        const json = try std.fmt.allocPrint(a, "{{\"rules\": [{{\"host\": \"e.com\", \"path\": \"/\", \"removeSections\": [\"{s}\"]}}]}}", .{bad});
++        try testing.expectError(error.InvalidRule, parse(a, json));
++    }
+ }
+ 
++test "site_rules: exactPath matches only the pattern's segments" {
++    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
++    defer arena.deinit();
++    const rules = try parse(arena.allocator(),
++        \\{"rules": [
++        \\  {"host": "e.com", "path": "/*/*/", "exactPath": true, "content": "#two"},
++        \\  {"host": "e.com", "path": "/*/", "content": "#prefix"}
++        \\]}
++    );
++    const content = struct {
++        fn of(r: Rules, url: [:0]const u8) ?[]const u8 {
++            return if (match(r, url)) |rule| rule.content else null;
++        }
++    }.of;
++    try testing.expectEqualStrings("#two", content(rules, "https://e.com/author/actor").?);
++    try testing.expectEqualStrings("#two", content(rules, "https://e.com/author/actor/").?);
++    try testing.expectEqualStrings("#two", content(rules, "https://www.e.com/author/actor?fpr=x#top").?);
++    try testing.expectEqualStrings("#prefix", content(rules, "https://e.com/author/actor/api").?);
++    try testing.expectEqualStrings("#prefix", content(rules, "https://e.com/author/actor/examples/slug").?);
++    try testing.expectEqualStrings("#prefix", content(rules, "https://e.com/author").?);
++}
++
+ test "site_rules: a missing file is stale, a fresh one is not" {
+     var tmp = testing.tmpDir(.{});
+     defer tmp.cleanup();
+@@ -427,6 +483,14 @@
+     try testing.expectEqualStrings("[aria-label*=\"Related reels\"]", fb.remove[0]);
+     try testing.expectEqual(1, match(rules, "https://www.wsj.com/").?.remove.len);
+     try testing.expectEqual(1, match(rules, "https://www.washingtonpost.com/").?.remove.len);
++
++    // Apify: actor pages only cut platform sections from apify's own Markdown;
++    // actor sub-pages stay as sent.
++    const actor = match(rules, "https://apify.com/foxlabs/company-enrichment").?;
++    try testing.expectEqual(4, actor.removeSections.len);
++    try testing.expectEqual(null, actor.content);
++    try testing.expectEqual(0, actor.remove.len);
++    try testing.expectEqual(null, match(rules, "https://apify.com/foxlabs/company-enrichment/api"));
+ }
+ 
+ test "site_rules: own rules win over downloaded ones and change the digest" {
+--- a/src/lightpanda.zig
++++ b/src/lightpanda.zig
+@@ -202,6 +202,9 @@
+     remove: []const [:0]const u8 = &.{},
+     stylesheets: bool = false,
+     page_type: ?trafilatura.PageType = null,
++    /// Acts on Markdown the server sent, so `any` leaves it out: it must not
++    /// turn the request for Markdown off.
++    remove_sections: []const []const u8 = &.{},
+ 
+     fn any(self: RuleOpts) bool {
+         return self.wait_for != null or self.content != null or self.remove.len > 0 or
+@@ -219,6 +222,7 @@
+     opts.rule.remove = rule.remove;
+     opts.rule.stylesheets = rule.stylesheets;
+     opts.rule.page_type = rule.pageType;
++    opts.rule.remove_sections = rule.removeSections;
+ }
+ 
+ /// snitchmd: the sub-resources a session loads, with stylesheets added when
+@@ -712,6 +716,7 @@
+         .markdown => {
+             var extract = opts.extract;
+             extract.page_type = opts.rule.page_type;
++            extract.remove_sections = opts.rule.remove_sections;
+             try trafilatura.render(arena.allocator(), state, opts.dump, extract, writer, frame);
+         },
+         .markdown_full => try markdown.dump(state, .{ .max_bytes = opts.dump.max_bytes }, writer, frame),
+@@ -1042,6 +1047,135 @@
+     var scripts: std.ArrayList([]const u8) = .empty;
+     try scripts.append(testing.arena_allocator, "1");
+     try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
++}
++
++test "fetch: the shipped apify rule cuts platform sections from served Markdown only" {
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    var opts: FetchOpts = .{ .dump = .{}, .dump_mode = .markdown };
++    applySiteRule(&opts, site_rules.match(try site_rules.parse(testing.arena_allocator, bytes), "https://apify.com/seaside/tide-table-scraper").?);
++    // removeSections alone keeps the request for Markdown; a DOM field turns it off.
++    try testing.expect(acceptsMarkdown(opts));
++    try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .rule = .{ .remove_sections = &.{"# API"}, .remove = &.{"a"} } }));
++
++    const session = testing.test_session;
++    defer session.closeAllPages();
++    const url = "http://127.0.0.1:9582/markdown-actor";
++    const served = try session.createPage();
++    try served.navigate(url, navigateOpts(opts));
++    const html = try session.createPage();
++    try html.navigate(url, navigateOpts(.{ .dump = .{} }));
++    var runner = session.runner(.{});
++    try runner.waitForAll(2000, .{ .until = .load });
++
++    const expected =
++        \\# Tide Table Scraper (`seaside/tide-table-scraper`) Actor
++        \\
++        \\Daily tide heights for any harbour, as clean rows.
++        \\
++        \\- **URL**: https://apify.com/seaside/tide-table-scraper.md
++        \\- **Developed by:** [Sam Shore](https://apify.com/seaside) (community)
++        \\- **Stats:** 12 total users, 86.2% runs succeeded
++        \\
++        \\## Pricing
++        \\
++        \\$2.00 / 1,000 tides
++        \\
++        \\# README
++        \\
++        \\<p align="center">
++        \\  <img src="https://example.com/banner.svg" alt="Tide banner" />
++        \\</p>
++        \\
++        \\<!--
++        \\# API
++        \\-->
++        \\
++        \\## Tide Table Scraper
++        \\
++        \\Give it a harbour and it returns the tides.
++        \\
++        \\```python
++        \\# API
++        \\from client import Client
++        \\# Changelog
++        \\```
++        \\
++        \\## How to integrate an Actor?
++        \\
++        \\Call it from a schedule; the tides arrive every morning.
++        \\
++        \\## API
++        \\
++        \\Our own API notes stay.
++        \\
++        \\### Changelog
++        \\
++        \\- 0.1.0 first release
++        \\
++        \\# Actor input Schema
++        \\
++        \\## `harbour` (type: `string`):
++        \\
++        \\Harbour name.
++        \\
++        \\## Actor input object example
++        \\
++        \\```json
++        \\{
++        \\  "harbour": "Dover"
++        \\}
++        \\```
++        \\
++        \\# Actor output Schema
++        \\
++        \\## `dataset` (type: `string`):
++        \\
++        \\No description
++        \\
++    ;
++
++    // The cache and --json path stores what it prints.
++    var result: trafilatura.Result = .{ .allocator = testing.arena_allocator };
++    var with_result = opts;
++    with_result.extract.result = &result;
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, with_result, served.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++    try testing.expectString(expected[0 .. expected.len - 1], result.markdown);
++    try testing.expectEqual(null, result.quality);
++
++    // The direct writer path.
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, opts, served.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++
++    // The cut comes before --dump-max-bytes.
++    var limited = opts;
++    limited.dump.max_bytes = 60;
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, limited, served.frame().?, false, &aw.writer);
++    try testing.expectString(expected[0..60] ++ LimitedWriter.truncation_marker, aw.written());
++
++    // No matching heading: the Markdown stays byte for byte as the server sent it.
++    var no_match: FetchOpts = .{ .dump = .{}, .rule = .{ .remove_sections = &.{"## Absent"} } };
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, no_match, served.frame().?, false, &aw.writer);
++    try testing.expectString(@embedFile("browser/tests/snitchmd/apify_actor.md"), aw.written());
++    no_match.rule.remove_sections = &.{};
++    var plain: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, no_match, served.frame().?, false, &plain.writer);
++    try testing.expectString(aw.written(), plain.written());
++
++    // An HTML answer goes through extraction; the field does nothing there.
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{}, .rule = .{ .remove_sections = &.{"## API"} } }, html.frame().?, false, &aw.writer);
++    plain.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, html.frame().?, false, &plain.writer);
++    try testing.expectString(plain.written(), aw.written());
++    try testing.expect(std.mem.indexOf(u8, aw.written(), "Run it from code.") != null);
+ }
+ 
+ test "fetch: waitOutChallenge waits for a challenge page to pass" {
+--- a/src/browser/trafilatura.zig
++++ b/src/browser/trafilatura.zig
+@@ -16,6 +16,8 @@
+     favor_recall: bool = false,
+     /// Skips rs-trafilatura's page classifier; null lets it classify.
+     page_type: ?PageType = null,
++    /// ATX heading lines whose sections are cut from Markdown the server sent.
++    remove_sections: []const []const u8 = &.{},
+     /// snitchmd: filled for the cache, the stderr summary and `--json`.
+     result: ?*Result = null,
+ };
+@@ -41,12 +43,24 @@
+ pub fn render(allocator: std.mem.Allocator, state: RenderTree.State, opts: dump.Opts, extract: Opts, writer: *std.Io.Writer, frame: *Frame) !void {
+     // The server sent Markdown itself: nothing to extract.
+     if (markdown.markdownSource(state.root) != null) {
+-        const result = extract.result orelse {
++        if (extract.result == null and extract.remove_sections.len == 0) {
+             return markdown.dump(state, .{ .max_bytes = opts.max_bytes }, writer, frame);
+-        };
+-        var served: std.Io.Writer.Allocating = .init(result.allocator);
++        }
++        var served: std.Io.Writer.Allocating = .init(allocator);
++        defer served.deinit();
+         try markdown.dump(state, .{}, &served.writer, frame);
+-        try fill(result, frame, "", std.mem.trim(u8, served.written(), " \t\r\n"), null, null, null);
++        const cut = try removeSections(allocator, served.written(), extract.remove_sections);
++        defer trafilatura_bytes_free(cut);
++        const text = cut.slice() orelse served.written();
++        const result = extract.result orelse {
++            var limited = LimitedWriter.init(writer, opts.max_bytes);
++            limited.writer.writeAll(text) catch |err| {
++                if (!limited.truncated) return err;
++                return writer.writeAll(LimitedWriter.truncation_marker);
++            };
++            return;
++        };
++        try fill(result, frame, "", std.mem.trim(u8, text, " \t\r\n"), null, null, null);
+         return writeLimited(writer, result.markdown, opts.max_bytes);
+     }
+ 
+@@ -134,3 +148,21 @@
+ 
+ extern "c" fn trafilatura_markdown(input: Input) Output;
+ extern "c" fn trafilatura_free(out: Output) void;
++
++/// `md` without the sections named by `headings`, owned by Rust; a null slice
++/// when nothing matched (or nothing was asked), so the caller keeps `md` as sent.
++fn removeSections(allocator: std.mem.Allocator, md: []const u8, headings: []const []const u8) !Bytes {
++    if (headings.len == 0) return .{ .ptr = null, .len = 0 };
++    const slices = try allocator.alloc(Slice, headings.len);
++    defer allocator.free(slices);
++    for (headings, slices) |h, *s| s.* = .{ .ptr = h.ptr, .len = h.len };
++    return trafilatura_remove_sections(.{ .ptr = md.ptr, .len = md.len }, slices.ptr, slices.len);
++}
++
++const Slice = extern struct {
++    ptr: [*]const u8,
++    len: usize,
++};
++
++extern "c" fn trafilatura_remove_sections(md: Slice, headings: [*]const Slice, headings_len: usize) Bytes;
++extern "c" fn trafilatura_bytes_free(bytes: Bytes) void;
+--- a/src/test_routes.zig
++++ b/src/test_routes.zig
+@@ -404,6 +404,27 @@
+         });
+     }
+ 
++    // snitchmd: an actor page that answers like apify.com, its own Markdown when asked.
++    if (std.mem.eql(u8, path, "/markdown-actor")) {
++        var it = req.iterateHeaders();
++        while (it.next()) |header| {
++            if (!std.ascii.eqlIgnoreCase(header.name, "accept")) continue;
++            if (std.mem.indexOf(u8, header.value, "text/markdown") == null) break;
++            return req.respond(@embedFile("browser/tests/snitchmd/apify_actor.md"), .{
++                .extra_headers = &.{
++                    .{ .name = "Content-Type", .value = "text/markdown; charset=utf-8" },
++                    .{ .name = "Vary", .value = "Accept" },
++                },
++            });
++        }
++        return req.respond("<!DOCTYPE html><h1>Tide Table Scraper</h1><p>Daily tide heights for any harbour.</p><h2>API</h2><p>Run it from code.</p>", .{
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++                .{ .name = "Vary", .value = "Accept" },
++            },
++        });
++    }
++
+     if (std.mem.eql(u8, path, "/redirect-target")) {
+         return req.respond("<!DOCTYPE html><title>landed</title>", .{
+             .extra_headers = &.{
+--- a/src/rust/trafilatura/src/lib.rs
++++ b/src/rust/trafilatura/src/lib.rs
+@@ -6,6 +6,8 @@
+ use rs_trafilatura::{extract_with_options, Options};
+ use std::os::raw::c_uchar;
+ 
++mod sections;
++
+ /// Page to extract from. `url` resolves relative links and may be empty.
+ #[repr(C)]
+ pub struct TrafilaturaInput {
+@@ -115,6 +117,45 @@
+     }
+ }
+ 
++/// Bytes owned by Zig, read for the duration of a call.
++#[repr(C)]
++pub struct TrafilaturaSlice {
++    pub ptr: *const c_uchar,
++    pub len: usize,
++}
++
++/// `markdown` without the sections named by `headings` (see `sections.rs`);
++/// null when none matched, so the caller keeps the text it sent. Freed with
++/// `trafilatura_bytes_free`.
++#[no_mangle]
++pub extern "C" fn trafilatura_remove_sections(
++    markdown: TrafilaturaSlice,
++    headings: *const TrafilaturaSlice,
++    headings_len: usize,
++) -> TrafilaturaBytes {
++    let Some(text) = read_bytes(markdown.ptr, markdown.len).and_then(|b| std::str::from_utf8(b).ok()) else {
++        return none();
++    };
++    let wanted: Vec<&str> = (0..headings_len)
++        .filter_map(|i| {
++            let h = unsafe { &*headings.add(i) };
++            read_bytes(h.ptr, h.len).and_then(|b| std::str::from_utf8(b).ok())
++        })
++        .collect();
++    sections::remove_sections(text, &wanted).map_or_else(none, |kept| give(&kept))
++}
++
++/// Frees bytes returned by `trafilatura_remove_sections`.
++#[no_mangle]
++pub extern "C" fn trafilatura_bytes_free(bytes: TrafilaturaBytes) {
++    if bytes.ptr.is_null() {
++        return;
++    }
++    unsafe {
++        drop(Box::from_raw(std::slice::from_raw_parts_mut(bytes.ptr, bytes.len)));
++    }
++}
++
+ /// The codes of trafilatura.zig `PageType`, in its order.
+ fn page_type(code: u8) -> Option<PageType> {
+     match code {
+--- a/src/rust/trafilatura/src/sections.rs
++++ b/src/rust/trafilatura/src/sections.rs
+@@ -0,0 +1,157 @@
++// snitchmd: removes named sections from Markdown a server sent (a site rule's
++// `removeSections`). The kept text is cut from the source, never re-serialized.
++
++use pulldown_cmark::{Event, Options, Parser, Tag};
++use std::ops::Range;
++
++/// `text` without the sections whose heading line equals one of `headings`, or
++/// None when no heading matched. Entries are taken in order, each at its first
++/// top-level heading after the previous entry's match, so a later heading with
++/// the same text (a README's own) is kept. A section runs from its heading to
++/// the next top-level heading of the same or a higher level, or the end.
++pub fn remove_sections(text: &str, headings: &[&str]) -> Option<String> {
++    let found = top_level_headings(text);
++    let mut cuts: Vec<Range<usize>> = Vec::new();
++    let mut from = 0;
++    for wanted in headings {
++        let Some(i) = (from..found.len()).find(|&i| heading_line(text, &found[i].1) == *wanted) else {
++            continue;
++        };
++        let (level, range) = &found[i];
++        let end = found[i + 1..].iter().find(|(l, _)| l <= level).map_or(text.len(), |(_, r)| r.start);
++        cuts.push(range.start..end);
++        from = i + 1;
++    }
++    if cuts.is_empty() {
++        return None;
++    }
++    cuts.sort_by_key(|r| r.start);
++
++    let mut kept = String::with_capacity(text.len());
++    let mut at = 0;
++    for cut in cuts {
++        if cut.start > at {
++            kept.push_str(&text[at..cut.start]);
++        }
++        at = at.max(cut.end);
++    }
++    if at == text.len() {
++        // A section cut to the end leaves the blank lines that preceded its heading.
++        kept.truncate(without_trailing_blank_lines(&kept).len());
++    } else if !kept.is_empty() && !ends_with_blank_line(&kept) {
++        // Without a blank line the text before the cut could run into what follows it
++        // (a paragraph line above a setext heading becomes part of the heading).
++        kept.push_str(if kept.ends_with("\r\n") { "\r\n" } else { "\n" });
++    }
++    kept.push_str(&text[at..]);
++    Some(kept)
++}
++
++/// `s` up to and including the line ending of its last non-blank line.
++fn without_trailing_blank_lines(s: &str) -> &str {
++    let mut end = s.len();
++    for line in s.split_inclusive('\n').rev() {
++        if !line.trim_matches([' ', '\t', '\r', '\n']).is_empty() {
++            break;
++        }
++        end -= line.len();
++    }
++    &s[..end]
++}
++
++/// True when `s` ends with an empty or whitespace-only line (or is just one).
++fn ends_with_blank_line(s: &str) -> bool {
++    without_trailing_blank_lines(s).len() < s.len()
++}
++
++/// Headings outside any container (list, blockquote, …) with their level and
++/// source range. Heading-shaped lines in code, HTML blocks or comments are no
++/// headings to the parser, so they never start or end a section.
++fn top_level_headings(text: &str) -> Vec<(usize, Range<usize>)> {
++    let mut depth = 0usize;
++    let mut out = Vec::new();
++    for (event, range) in Parser::new_ext(text, Options::empty()).into_offset_iter() {
++        match event {
++            Event::Start(Tag::Heading { level, .. }) => {
++                if depth == 0 {
++                    out.push((level as usize, range));
++                }
++                depth += 1;
++            }
++            Event::Start(_) => depth += 1,
++            Event::End(_) => depth -= 1,
++            _ => {}
++        }
++    }
++    out
++}
++
++/// The heading's first source line without its line ending.
++fn heading_line<'a>(text: &'a str, range: &Range<usize>) -> &'a str {
++    text[range.clone()].lines().next().unwrap_or("")
++}
++
++#[cfg(test)]
++mod tests {
++    use super::remove_sections;
++
++    #[test]
++    fn removes_a_section_up_to_the_next_heading_of_its_level() {
++        let md = "# T\n\nintro\n\n## Drop\n\ngone\n\n### Inner\n\nalso gone\n\n## Keep\n\nkept\n";
++        assert_eq!(remove_sections(md, &["## Drop"]).unwrap(), "# T\n\nintro\n\n## Keep\n\nkept\n");
++    }
++
++    #[test]
++    fn an_h1_entry_runs_to_the_next_h1_or_the_end() {
++        let md = "# A\n\na\n\n# API\n\n## Sub\n\nx\n\n# B\n\nb\n";
++        assert_eq!(remove_sections(md, &["# API"]).unwrap(), "# A\n\na\n\n# B\n\nb\n");
++        let md = "# A\n\na\n\n# API\n\n## Sub\n\nx\n";
++        assert_eq!(remove_sections(md, &["# API"]).unwrap(), "# A\n\na\n");
++    }
++
++    #[test]
++    fn no_match_returns_none() {
++        let md = "# A\n\n## Pricing extra\n\nx\n";
++        assert_eq!(remove_sections(md, &["## Pricing", "# B"]), None);
++    }
++
++    #[test]
++    fn heading_shaped_lines_in_blocks_are_not_headings() {
++        let md = "# A\n\n```py\n# API\n```\n\n~~~~\n# API\n```\n~~~~\n\n    # API\n\n<!--\n# API\n-->\n\n- # API\n\n> # API\n\n## Usage\n\nkeep\n\n# API\n\ncode\n\n```\n# Next\n```\n";
++        let expected = "# A\n\n```py\n# API\n```\n\n~~~~\n# API\n```\n~~~~\n\n    # API\n\n<!--\n# API\n-->\n\n- # API\n\n> # API\n\n## Usage\n\nkeep\n";
++        assert_eq!(remove_sections(md, &["# API"]).unwrap(), expected);
++    }
++
++    #[test]
++    fn a_cut_keeps_the_text_around_it_apart() {
++        // Joined directly, `intro` would become part of the setext heading.
++        let md = "intro\n## Drop\nremoved\n\nKept\n----\n";
++        assert_eq!(remove_sections(md, &["## Drop"]).unwrap(), "intro\n\nKept\n----\n");
++        let md = "intro\r\n## Drop\r\nremoved\r\n# Next\r\n";
++        assert_eq!(remove_sections(md, &["## Drop"]).unwrap(), "intro\r\n\r\n# Next\r\n");
++    }
++
++    #[test]
++    fn a_cut_to_the_end_drops_only_blank_lines() {
++        let md = "# A\r\n\r\n    code  \u{3000}\r\n\r\n \t\r\n# API\r\n\r\nx\r\n";
++        assert_eq!(remove_sections(md, &["# API"]).unwrap(), "# A\r\n\r\n    code  \u{3000}\r\n");
++    }
++
++    #[test]
++    fn the_heading_line_is_compared_as_is() {
++        let md = "# A\n\n# API \n\nx\n\n# B\n";
++        assert_eq!(remove_sections(md, &["# API"]), None);
++        assert_eq!(remove_sections(md, &["# API "]).unwrap(), "# A\n\n# B\n");
++    }
++
++    #[test]
++    fn entries_match_in_order_and_only_the_first_time() {
++        let md = "# N\n\n## Platform\n\np\n\n# README\n\n## Platform\n\nown\n\n# API\n\na\n";
++        assert_eq!(
++            remove_sections(md, &["## Platform", "# API"]).unwrap(),
++            "# N\n\n# README\n\n## Platform\n\nown\n"
++        );
++        // An entry absent from the text is skipped; the next one still applies.
++        assert_eq!(remove_sections(md, &["# Changelog", "# API"]).unwrap(), "# N\n\n## Platform\n\np\n\n# README\n\n## Platform\n\nown\n");
++    }
++}
+--- a/src/rust/trafilatura/Cargo.toml
++++ b/src/rust/trafilatura/Cargo.toml
+@@ -4,5 +4,6 @@
+ edition = "2021"
+ 
+ [dependencies]
++pulldown-cmark = { version = "0.13.6", default-features = false }
+ quick_html2md = { version = "0.2.1", path = "../html2md" }
+ rs-trafilatura = { git = "https://github.com/Murrough-Foley/rs-trafilatura", rev = "2a4f56eef84cca2d319d27c9108373d593110355", version = "0.2.2" }
+--- a/src/browser/tests/snitchmd/apify_actor.md
++++ b/src/browser/tests/snitchmd/apify_actor.md
+@@ -0,0 +1,96 @@
++# Tide Table Scraper (`seaside/tide-table-scraper`) Actor
++
++Daily tide heights for any harbour, as clean rows.
++
++- **URL**: https://apify.com/seaside/tide-table-scraper.md
++- **Developed by:** [Sam Shore](https://apify.com/seaside) (community)
++- **Stats:** 12 total users, 86.2% runs succeeded
++
++## Pricing
++
++$2.00 / 1,000 tides
++
++## What's an Apify Actor?
++
++An Actor is a serverless cloud program that runs on the platform.
++
++### Run modes
++
++Batch and Standby.
++
++## How to integrate an Actor?
++
++If asked about integration, you help developers integrate Actors into their projects.
++
++# README
++
++<p align="center">
++  <img src="https://example.com/banner.svg" alt="Tide banner" />
++</p>
++
++<!--
++# API
++-->
++
++## Tide Table Scraper
++
++Give it a harbour and it returns the tides.
++
++```python
++# API
++from client import Client
++# Changelog
++```
++
++## How to integrate an Actor?
++
++Call it from a schedule; the tides arrive every morning.
++
++## API
++
++Our own API notes stay.
++
++### Changelog
++
++- 0.1.0 first release
++
++# Changelog
++
++This Actor's version history is a separate document: https://apify.com/seaside/tide-table-scraper/changelog.md
++
++# Actor input Schema
++
++## `harbour` (type: `string`):
++
++Harbour name.
++
++## Actor input object example
++
++```json
++{
++  "harbour": "Dover"
++}
++```
++
++# Actor output Schema
++
++## `dataset` (type: `string`):
++
++No description
++
++# API
++
++You can run this Actor programmatically using our API.
++
++## Python example
++
++```python
++# Initialize the client
++client = Client("<YOUR_API_TOKEN>")
++```
++
++## MCP server setup
++
++```json
++{ "mcpServers": {} }
++```

@@ -184,6 +184,17 @@
       "remove": [
         "section:has(.resources_swiper):not(:has(.w-richtext))"
       ]
+    },
+    {
+      "host": "apify.com",
+      "path": "/*/*/",
+      "exactPath": true,
+      "removeSections": [
+        "## What's an Apify Actor?",
+        "## How to integrate an Actor?",
+        "# Changelog",
+        "# API"
+      ]
     }
   ]
 }

@@ -148,6 +148,18 @@ fetch_with_rules() {
   [ "$(grep -c '^---$' <<<"$output" || true)" -eq 0 ]
 }
 
+@test "apify actor page returns its own Markdown without platform sections" {
+  fetch_with_rules "https://apify.com/foxlabs/producthunt-launch-leads"
+  [[ "$output" == '# Product Hunt Launch Leads'*$'Actor\n\n'* ]]
+  # Heading lines outside fenced code blocks.
+  headings="$(awk '/^(```|~~~)/ { fence = !fence; next } !fence && /^#/' <<<"$output")"
+  grep -qx '# README' <<<"$headings"
+  grep -qx '# Actor input Schema' <<<"$headings"
+  grep -qx '### ❓ Frequently Asked Questions (FAQ)' <<<"$headings"
+  [ -z "$(grep -xE "## What's an Apify Actor\?|## How to integrate an Actor\?|# Changelog|# API|## MCP server setup|## OpenAPI specification" <<<"$headings" || true)" ]
+  [[ "$output" == *'```json'* && "$output" != *"mcpServers"* ]]
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]
