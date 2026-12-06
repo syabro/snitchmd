@@ -63,7 +63,13 @@
       padding-bottom: 64px;
     }
     .band-pillars {
+      position: relative;
+      overflow: hidden;
       padding-block: 64px;
+    }
+    .band-pillars > .container {
+      position: relative;
+      z-index: 1;
     }
     .band-closing {
       padding-top: 80px;
@@ -1254,6 +1260,38 @@ The first step is to decide what to work on<span class="tok-dim">...</span></pre
         });
       });
     })();
+  </script>
+
+  <script type="module">
+    import { background, drift } from "./ascii-drift.js";
+
+    const band = document.querySelector(".band-pillars");
+    if (band) {
+      let rects = [];
+      let dirty = true;
+      const read = () => {
+        if (!dirty) return rects;
+        dirty = false;
+        rects = Array.from(band.querySelectorAll(".pillar"), (el) => el.getBoundingClientRect());
+        return rects;
+      };
+      const mark = () => { dirty = true; };
+      window.addEventListener("scroll", mark, { passive: true, capture: true });
+      window.addEventListener("resize", mark, { passive: true });
+      new ResizeObserver(mark).observe(band);
+      document.fonts?.addEventListener?.("loadingdone", mark);
+
+      background(band, {
+        preset: drift,
+        clear: read,
+        clearPadding: 14,
+        clearSoftness: 16,
+        clearStrength: 1,
+        opacity: 0.45,
+        cursor: false,
+        lazy: false,
+      });
+    }
   </script>
 </body>
 </html>
