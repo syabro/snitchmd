@@ -63,6 +63,14 @@ Each task is a business requirement: `snitchmd <url>` on a class of pages return
 - If the task's URL pattern covers page layouts that differ (as n8n pair pages and single-app pages did), say so in the plan as a product question instead of silently narrowing the scope.
 - For live regression A/B of an engine change use only GitHub, MDN, Wikipedia, Stack Overflow and paulgraham. Sites already handled in this batch (Upwork, Reddit, Shopify, Datarade, Capterra, n8n) are checked through their fixture tests, not refetched.
 
+## Facts added after SIT-033..035 (commit 31a89ae)
+
+- A `:has(...)` removal matches every ancestor that contains the target, so it can delete the whole post. Guard it with `:not(:has(<own-content selector>))` and test it with a wrapper case (see the Freelancer and Clay rules).
+- For sites that answer with their own Markdown there are now two routes. Route 1: a rule with `content` / `remove` moves the page to HTML extraction (Clay). Route 2: the rule field `removeSections` cuts whole sections, named by their exact heading line, from the Markdown the server sent and keeps the Markdown request on (Apify). `exactPath: true` limits a rule to paths with exactly the pattern's segments. Both fields are in `docs/design.md`. Measure both routes and pick the one that keeps more of the page's own content.
+- `removeSections` works on sections with headings only. Frontmatter, trailing JSON-LD fences or other heading-less junk in served Markdown are not covered by it.
+- More HTML-path defects, not fixed: nested `<pre>` code comes out empty; rs-trafilatura drops headings whose `id` contains words like legal or login.
+- Do not touch or commit `main_log.md`; it belongs to the supervisor.
+
 ## Hard rules
 
 - Fetch pages only with snitchmd (`dist/snitchmd`). No `curl`, `wget` or other fetchers against target sites, including their CDN assets.
