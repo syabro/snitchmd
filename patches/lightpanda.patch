@@ -2012,6 +2012,117 @@ index 0000000000000000000000000000000000000000..a9015c17cb6972ead0597499a12a3c38
 +<footer><h6>App categories</h6><a href="/categories/sales-channels">Sales channels</a></footer>
 +</body>
 +</html>
+diff --git a/src/browser/tests/snitchmd/shopify_bare.md b/src/browser/tests/snitchmd/shopify_bare.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba307311c81afac2e1d0ab24beb209ad4edfe43a
+--- /dev/null
++++ b/src/browser/tests/snitchmd/shopify_bare.md
+@@ -0,0 +1,13 @@
++# Lamp
++
++object
++
++A lamp in the harbour.
++
++---
++
++# Fields
++
++* period
++
++  The seconds between two flashes.
+diff --git a/src/browser/tests/snitchmd/shopify_reference.md b/src/browser/tests/snitchmd/shopify_reference.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..a411b4c06c9a45b7cbdad3e578c9bca55d6f10fc
+--- /dev/null
++++ b/src/browser/tests/snitchmd/shopify_reference.md
+@@ -0,0 +1,70 @@
++---
++title: lampUpdate - Harbour Admin
++description: >-
++  Updates the beam settings of a lamp that is already installed.
++
++
++  The `lampUpdate` mutation supports:
++
++
++  - **Colour**: Change the beam colour.
++
++  - **Period**: Change how often the beam turns.
++
++
++  > Note:
++
++  > Lamps must be lit before they can be updated.
++
++
++  -
++  [`lampCreate`](https://example.com/docs/api/harbour/latest/mutations/lampCreate):
++
++  Install a new lamp.
++api_version: 2026-10
++source_url:
++  html: 'https://example.com/docs/api/harbour/latest/mutations/lampUpdate'
++  md: 'https://example.com/docs/api/harbour/latest/mutations/lampUpdate.md'
++api_name: harbour
++type: mutation
++---
++
++# lampUpdate
++
++mutation
++
++Updates the beam settings of a lamp that is already installed.
++
++***
++
++## Arguments
++
++* lamp
++
++  [LampInput!](https://example.com/docs/api/harbour/latest/input-objects/LampInput)
++
++  The lamp to update.
++
++---
++
++## Examples
++
++* ### Change the beam colour
++
++  #### Query
++
++  ```graphql
++  # lampUpdate
++  mutation lampUpdate($lamp: LampInput!) {
++    lampUpdate(lamp: $lamp) { id }
++  }
++  ```
++
++  #### cURL
++
++  ```bash
++  ---
++  curl -X POST https://harbour.example.com/graphql.json
++  ```
++
++* ### lampUpdate reference
+diff --git a/src/browser/tests/snitchmd/shopify_untitled.md b/src/browser/tests/snitchmd/shopify_untitled.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..655138c6739c19d5234a15a3aa78b3adb57db615
+--- /dev/null
++++ b/src/browser/tests/snitchmd/shopify_untitled.md
+@@ -0,0 +1,10 @@
++---
++title: Lamp periods
++api_version: 2026-10
++---
++
++The seconds between two flashes, per lamp.
++
++## Periods
++
++* North pier: 5
 diff --git a/src/browser/tests/snitchmd/site_rules.html b/src/browser/tests/snitchmd/site_rules.html
 new file mode 100644
 index 0000000000000000000000000000000000000000..2b3e35bbc56e617ab6f125c6e280d76da99dd12c
@@ -2651,7 +2762,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..d6f1c70eeed0ba6937595278e1257a4d060d5092 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5f36c8b30 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -2988,7 +3099,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..d6f1c70eeed0ba6937595278e1257a4d
  
      // Injected scripts run against the DOM too.
      var scripts: std.ArrayList([]const u8) = .empty;
-@@ -862,6 +1064,1208 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -862,6 +1064,1262 @@ test "fetch: a markdown dump asks the server for markdown" {
      try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
  }
  
@@ -3340,6 +3451,60 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..d6f1c70eeed0ba6937595278e1257a4d
 +        try dumpContent(testing.test_app, .markdown, other_opts, article.frame().?, false, &aw.writer);
 +        try testing.expect(std.mem.startsWith(u8, aw.written(), "```"));
 +        try testing.expect(other.quality != null);
++    }
++}
++
++test "fetch: the shipped shopify.dev rule cuts the frontmatter from served API reference Markdown" {
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    var opts: FetchOpts = .{ .dump = .{}, .dump_mode = .markdown };
++    applySiteRule(&opts, site_rules.match(try site_rules.parse(testing.arena_allocator, bytes), "https://shopify.dev/docs/api/admin-graphql/latest/mutations/fileUpdate").?);
++    try testing.expect(acceptsMarkdown(opts));
++
++    const session = testing.test_session;
++    defer session.closeAllPages();
++    const base = "http://127.0.0.1:9582/markdown-api/";
++    const reference = try session.createPage();
++    try reference.navigate(base ++ "reference", navigateOpts(opts));
++    const bare = try session.createPage();
++    try bare.navigate(base ++ "bare", navigateOpts(opts));
++    const untitled = try session.createPage();
++    try untitled.navigate(base ++ "untitled", navigateOpts(opts));
++    var runner = session.runner(.{});
++    try runner.waitForAll(2000, .{ .until = .load });
++
++    // The frontmatter goes; from the H1 on the reference is byte for byte as
++    // sent, its `---` break and the fenced `# ` and `---` lines included.
++    const source = @embedFile("browser/tests/snitchmd/shopify_reference.md");
++    const expected = source[std.mem.indexOf(u8, source, "# lampUpdate\n").?..];
++    try testing.expect(std.mem.indexOf(u8, expected, "\n---\n") != null);
++
++    var result: trafilatura.Result = .{ .allocator = testing.arena_allocator };
++    var with_result = opts;
++    with_result.extract.result = &result;
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, with_result, reference.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++    try testing.expectString(expected[0 .. expected.len - 1], result.markdown);
++    try testing.expectEqual(null, result.quality);
++
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, opts, reference.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++
++    // No frontmatter, or frontmatter without an H1: byte for byte as sent.
++    for ([_]struct { *Frame, []const u8 }{
++        .{ bare.frame().?, @embedFile("browser/tests/snitchmd/shopify_bare.md") },
++        .{ untitled.frame().?, @embedFile("browser/tests/snitchmd/shopify_untitled.md") },
++    }) |case| {
++        aw.clearRetainingCapacity();
++        try dumpContent(testing.test_app, .markdown, opts, case[0], false, &aw.writer);
++        try testing.expectString(case[1], aw.written());
++        aw.clearRetainingCapacity();
++        try dumpContent(testing.test_app, .markdown, with_result, case[0], false, &aw.writer);
++        try testing.expectString(case[1], aw.written());
 +    }
 +}
 +
@@ -9082,10 +9247,10 @@ index 0000000000000000000000000000000000000000..f146d0a24cff830a1385f352c229f423
 +}
 diff --git a/src/site_rules.zig b/src/site_rules.zig
 new file mode 100644
-index 0000000000000000000000000000000000000000..b9de1c71aa1b270307d8fa1778d9ef45a24d47f8
+index 0000000000000000000000000000000000000000..8b0dfa99226ecdcec5e768e99a20452a8512fbd8
 --- /dev/null
 +++ b/src/site_rules.zig
-@@ -0,0 +1,630 @@
+@@ -0,0 +1,642 @@
 +// snitchmd: per-site extraction rules. `rules.json` in the snitchmd repository
 +// lists rules matched by URL host and path; each can wait for content, pick the
 +// subtree to extract and drop elements before Markdown extraction. snitchmd
@@ -9670,6 +9835,18 @@ index 0000000000000000000000000000000000000000..b9de1c71aa1b270307d8fa1778d9ef45
 +        try testing.expectEqual(0, doc.remove.len + doc.unwrap.len + doc.removeSections.len);
 +    }
 +    try testing.expect(!app.plainMarkdown and !thread.plainMarkdown and !actor.plainMarkdown);
++
++    // shopify.dev API reference: its own Markdown loses the frontmatter. No DOM
++    // field; guides and the community forum on shopify.dev stay unmatched.
++    for ([_][:0]const u8{ "https://shopify.dev/docs/api/admin-graphql/latest/mutations/fileUpdate", "https://shopify.dev/docs/api/ajax/reference/cart" }) |url| {
++        const reference = match(rules, url).?;
++        try testing.expectEqual(1, reference.removeRanges.len);
++        try testing.expect(!reference.plainMarkdown);
++        try testing.expectEqual(null, reference.content);
++        try testing.expectEqual(0, reference.remove.len + reference.unwrap.len + reference.removeSections.len);
++    }
++    try testing.expectEqual(null, match(rules, "https://shopify.dev/docs/apps/build/product-merchandising/bundles"));
++    try testing.expectEqual(null, match(rules, "https://community.shopify.dev/t/bundle-products/15162"));
 +}
 +
 +test "site_rules: own rules win over downloaded ones and change the digest" {
@@ -9985,7 +10162,7 @@ index 3a7a9583e8b36c7423cbbdc77e9c8a9d7974da9f..5e873f35fab704bc0204df47bc671e04
  
  pub const Telemetry = TelemetryT(@import("lightpanda.zig"));
 diff --git a/src/test_routes.zig b/src/test_routes.zig
-index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..1a13ddeb82a1ba85eada539313e61577c7e5e03d 100644
+index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..6e83909ef663edbd6c066689b43e0fd0c7718d2b 100644
 --- a/src/test_routes.zig
 +++ b/src/test_routes.zig
 @@ -37,6 +37,9 @@ var sse_reconnect_hits = std.atomic.Value(usize).init(0);
@@ -9998,7 +10175,7 @@ index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..1a13ddeb82a1ba85eada539313e61577
  /// A `/src/browser/tests/` load with `held=1` in its query waits while this is
  /// set, so a test can keep a load in flight exactly as long as it needs.
  pub var hold_loads = std.atomic.Value(bool).init(false);
-@@ -401,6 +404,78 @@ pub fn handle(req: *std.http.Server.Request) !void {
+@@ -401,6 +404,106 @@ pub fn handle(req: *std.http.Server.Request) !void {
          });
      }
  
@@ -10074,10 +10251,38 @@ index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..1a13ddeb82a1ba85eada539313e61577
 +        });
 +    }
 +
++    // snitchmd: API reference pages that answer like shopify.dev, their own
++    // Markdown with YAML frontmatter when asked.
++    const api_docs = [_]struct { []const u8, []const u8 }{
++        .{ "/markdown-api/reference", @embedFile("browser/tests/snitchmd/shopify_reference.md") },
++        .{ "/markdown-api/bare", @embedFile("browser/tests/snitchmd/shopify_bare.md") },
++        .{ "/markdown-api/untitled", @embedFile("browser/tests/snitchmd/shopify_untitled.md") },
++    };
++    for (api_docs) |doc| {
++        if (!std.mem.eql(u8, path, doc[0])) continue;
++        var it = req.iterateHeaders();
++        while (it.next()) |header| {
++            if (!std.ascii.eqlIgnoreCase(header.name, "accept")) continue;
++            if (std.mem.indexOf(u8, header.value, "text/markdown") == null) break;
++            return req.respond(doc[1], .{
++                .extra_headers = &.{
++                    .{ .name = "Content-Type", .value = "text/markdown; charset=utf-8" },
++                    .{ .name = "Vary", .value = "Accept, Accept-Encoding" },
++                },
++            });
++        }
++        return req.respond("<!DOCTYPE html><h1>lampUpdate</h1><p>Updates the beam settings of a lamp, sent as HTML.</p>", .{
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++                .{ .name = "Vary", .value = "Accept, Accept-Encoding" },
++            },
++        });
++    }
++
      if (std.mem.eql(u8, path, "/redirect-target")) {
          return req.respond("<!DOCTYPE html><title>landed</title>", .{
              .extra_headers = &.{
-@@ -548,6 +623,54 @@ pub fn handle(req: *std.http.Server.Request) !void {
+@@ -548,6 +651,54 @@ pub fn handle(req: *std.http.Server.Request) !void {
          });
      }
  

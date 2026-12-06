@@ -124,7 +124,12 @@ other fields it needs no DOM and keeps the request for Markdown; on an HTML answ
 lines of top-level blocks (blocks inside lists, quotes, code or a longer HTML block never match).
 A `removeRanges` entry `{from, to}` cuts once, from the first block whose first line starts with
 `from` up to the first block starting with `to`, and only when `from` comes first: on a Discourse
-thread it takes the metadata paragraph and the generated summary above the first post. An `unwrap`
+thread it takes the metadata paragraph and the generated summary above the first post. On
+documentation.g2.com and shopify.dev API reference pages the entry `{"from": "---", "to": "# "}`
+cuts from the first block starting with `---` up to the first H1: there the YAML frontmatter comes
+directly before the H1. It does not parse YAML: a `# ` line inside the frontmatter ends the cut
+early, and a page without frontmatter whose first H1 follows a `---` break loses the blocks between
+them. A page with no H1 comes out as sent. An `unwrap`
 entry `{open, close, removeImages}` cuts each HTML block that is exactly `open` and the next block
 that is exactly `close`, keeps what is between them, and with `removeImages` cuts the images there
 (post avatars; `--include-images` does not bring them back). They run after `removeSections`.

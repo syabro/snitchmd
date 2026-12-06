@@ -1,0 +1,238 @@
+diff --git a/src/lightpanda.zig b/src/lightpanda.zig
+index d6f1c70..538543d 100644
+--- a/src/lightpanda.zig
++++ b/src/lightpanda.zig
+@@ -1415,6 +1415,60 @@ test "fetch: the shipped g2 documentation rules take its text/plain answer as se
+     }
+ }
+ 
++test "fetch: the shipped shopify.dev rule cuts the frontmatter from served API reference Markdown" {
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    var opts: FetchOpts = .{ .dump = .{}, .dump_mode = .markdown };
++    applySiteRule(&opts, site_rules.match(try site_rules.parse(testing.arena_allocator, bytes), "https://shopify.dev/docs/api/admin-graphql/latest/mutations/fileUpdate").?);
++    try testing.expect(acceptsMarkdown(opts));
++
++    const session = testing.test_session;
++    defer session.closeAllPages();
++    const base = "http://127.0.0.1:9582/markdown-api/";
++    const reference = try session.createPage();
++    try reference.navigate(base ++ "reference", navigateOpts(opts));
++    const bare = try session.createPage();
++    try bare.navigate(base ++ "bare", navigateOpts(opts));
++    const untitled = try session.createPage();
++    try untitled.navigate(base ++ "untitled", navigateOpts(opts));
++    var runner = session.runner(.{});
++    try runner.waitForAll(2000, .{ .until = .load });
++
++    // The frontmatter goes; from the H1 on the reference is byte for byte as
++    // sent, its `---` break and the fenced `# ` and `---` lines included.
++    const source = @embedFile("browser/tests/snitchmd/shopify_reference.md");
++    const expected = source[std.mem.indexOf(u8, source, "# lampUpdate\n").?..];
++    try testing.expect(std.mem.indexOf(u8, expected, "\n---\n") != null);
++
++    var result: trafilatura.Result = .{ .allocator = testing.arena_allocator };
++    var with_result = opts;
++    with_result.extract.result = &result;
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, with_result, reference.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++    try testing.expectString(expected[0 .. expected.len - 1], result.markdown);
++    try testing.expectEqual(null, result.quality);
++
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, opts, reference.frame().?, false, &aw.writer);
++    try testing.expectString(expected, aw.written());
++
++    // No frontmatter, or frontmatter without an H1: byte for byte as sent.
++    for ([_]struct { *Frame, []const u8 }{
++        .{ bare.frame().?, @embedFile("browser/tests/snitchmd/shopify_bare.md") },
++        .{ untitled.frame().?, @embedFile("browser/tests/snitchmd/shopify_untitled.md") },
++    }) |case| {
++        aw.clearRetainingCapacity();
++        try dumpContent(testing.test_app, .markdown, opts, case[0], false, &aw.writer);
++        try testing.expectString(case[1], aw.written());
++        aw.clearRetainingCapacity();
++        try dumpContent(testing.test_app, .markdown, with_result, case[0], false, &aw.writer);
++        try testing.expectString(case[1], aw.written());
++    }
++}
++
+ test "fetch: waitOutChallenge waits for a challenge page to pass" {
+     const session = testing.test_session;
+     defer session.closeAllPages();
+diff --git a/src/site_rules.zig b/src/site_rules.zig
+index b9de1c7..8b0dfa9 100644
+--- a/src/site_rules.zig
++++ b/src/site_rules.zig
+@@ -582,6 +582,18 @@ test "site_rules: the shipped rules.json parses and keeps specific rules first"
+         try testing.expectEqual(0, doc.remove.len + doc.unwrap.len + doc.removeSections.len);
+     }
+     try testing.expect(!app.plainMarkdown and !thread.plainMarkdown and !actor.plainMarkdown);
++
++    // shopify.dev API reference: its own Markdown loses the frontmatter. No DOM
++    // field; guides and the community forum on shopify.dev stay unmatched.
++    for ([_][:0]const u8{ "https://shopify.dev/docs/api/admin-graphql/latest/mutations/fileUpdate", "https://shopify.dev/docs/api/ajax/reference/cart" }) |url| {
++        const reference = match(rules, url).?;
++        try testing.expectEqual(1, reference.removeRanges.len);
++        try testing.expect(!reference.plainMarkdown);
++        try testing.expectEqual(null, reference.content);
++        try testing.expectEqual(0, reference.remove.len + reference.unwrap.len + reference.removeSections.len);
++    }
++    try testing.expectEqual(null, match(rules, "https://shopify.dev/docs/apps/build/product-merchandising/bundles"));
++    try testing.expectEqual(null, match(rules, "https://community.shopify.dev/t/bundle-products/15162"));
+ }
+ 
+ test "site_rules: own rules win over downloaded ones and change the digest" {
+diff --git a/src/test_routes.zig b/src/test_routes.zig
+index 1a13dde..6e83909 100644
+--- a/src/test_routes.zig
++++ b/src/test_routes.zig
+@@ -476,6 +476,34 @@ pub fn handle(req: *std.http.Server.Request) !void {
+         });
+     }
+ 
++    // snitchmd: API reference pages that answer like shopify.dev, their own
++    // Markdown with YAML frontmatter when asked.
++    const api_docs = [_]struct { []const u8, []const u8 }{
++        .{ "/markdown-api/reference", @embedFile("browser/tests/snitchmd/shopify_reference.md") },
++        .{ "/markdown-api/bare", @embedFile("browser/tests/snitchmd/shopify_bare.md") },
++        .{ "/markdown-api/untitled", @embedFile("browser/tests/snitchmd/shopify_untitled.md") },
++    };
++    for (api_docs) |doc| {
++        if (!std.mem.eql(u8, path, doc[0])) continue;
++        var it = req.iterateHeaders();
++        while (it.next()) |header| {
++            if (!std.ascii.eqlIgnoreCase(header.name, "accept")) continue;
++            if (std.mem.indexOf(u8, header.value, "text/markdown") == null) break;
++            return req.respond(doc[1], .{
++                .extra_headers = &.{
++                    .{ .name = "Content-Type", .value = "text/markdown; charset=utf-8" },
++                    .{ .name = "Vary", .value = "Accept, Accept-Encoding" },
++                },
++            });
++        }
++        return req.respond("<!DOCTYPE html><h1>lampUpdate</h1><p>Updates the beam settings of a lamp, sent as HTML.</p>", .{
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++                .{ .name = "Vary", .value = "Accept, Accept-Encoding" },
++            },
++        });
++    }
++
+     if (std.mem.eql(u8, path, "/redirect-target")) {
+         return req.respond("<!DOCTYPE html><title>landed</title>", .{
+             .extra_headers = &.{
+diff --git b/src/browser/tests/snitchmd/shopify_reference.md b/src/browser/tests/snitchmd/shopify_reference.md
+new file mode 100644
+index 0000000..a411b4c
+--- /dev/null
++++ b/src/browser/tests/snitchmd/shopify_reference.md
+@@ -0,0 +1,70 @@
++---
++title: lampUpdate - Harbour Admin
++description: >-
++  Updates the beam settings of a lamp that is already installed.
++
++
++  The `lampUpdate` mutation supports:
++
++
++  - **Colour**: Change the beam colour.
++
++  - **Period**: Change how often the beam turns.
++
++
++  > Note:
++
++  > Lamps must be lit before they can be updated.
++
++
++  -
++  [`lampCreate`](https://example.com/docs/api/harbour/latest/mutations/lampCreate):
++
++  Install a new lamp.
++api_version: 2026-10
++source_url:
++  html: 'https://example.com/docs/api/harbour/latest/mutations/lampUpdate'
++  md: 'https://example.com/docs/api/harbour/latest/mutations/lampUpdate.md'
++api_name: harbour
++type: mutation
++---
++
++# lampUpdate
++
++mutation
++
++Updates the beam settings of a lamp that is already installed.
++
++***
++
++## Arguments
++
++* lamp
++
++  [LampInput!](https://example.com/docs/api/harbour/latest/input-objects/LampInput)
++
++  The lamp to update.
++
++---
++
++## Examples
++
++* ### Change the beam colour
++
++  #### Query
++
++  ```graphql
++  # lampUpdate
++  mutation lampUpdate($lamp: LampInput!) {
++    lampUpdate(lamp: $lamp) { id }
++  }
++  ```
++
++  #### cURL
++
++  ```bash
++  ---
++  curl -X POST https://harbour.example.com/graphql.json
++  ```
++
++* ### lampUpdate reference
+diff --git b/src/browser/tests/snitchmd/shopify_bare.md b/src/browser/tests/snitchmd/shopify_bare.md
+new file mode 100644
+index 0000000..ba30731
+--- /dev/null
++++ b/src/browser/tests/snitchmd/shopify_bare.md
+@@ -0,0 +1,13 @@
++# Lamp
++
++object
++
++A lamp in the harbour.
++
++---
++
++# Fields
++
++* period
++
++  The seconds between two flashes.
+diff --git b/src/browser/tests/snitchmd/shopify_untitled.md b/src/browser/tests/snitchmd/shopify_untitled.md
+new file mode 100644
+index 0000000..655138c
+--- /dev/null
++++ b/src/browser/tests/snitchmd/shopify_untitled.md
+@@ -0,0 +1,10 @@
++---
++title: Lamp periods
++api_version: 2026-10
++---
++
++The seconds between two flashes, per lamp.
++
++## Periods
++
++* North pier: 5

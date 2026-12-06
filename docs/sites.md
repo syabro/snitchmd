@@ -380,9 +380,15 @@ network fetching.
   - the check URLs return 7,738 and 556 chars (was 8,045 and 3,675 inside a code block)
   - not covered: the root no longer lists its six section links (Get started with G2, G2 + integrations, Track Your Prospects, Marketing content, G2 Scoring, Reviewer Help Center). Images inside articles keep Document360's signed URLs, which expire after 15 minutes. Other Document360 sites have no rule. The consulting call-to-action paragraph inside articles is the article's own text and stays
 
-- [ ] SIT-038 Return clean valid Markdown for shopify.dev API reference pages		#extraction
+- [x] SIT-038 Return clean valid Markdown for shopify.dev API reference pages		#extraction
   shopify.dev API reference pages (`shopify.dev/docs/api/...`) return only the reference article as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://shopify.dev/docs/api/admin-graphql/latest/mutations/fileUpdate`
   - `https://shopify.dev/docs/api/admin-graphql/latest/mutations/collectionUpdate`
+
+  **Implemented:**
+  - shopify.dev answers the request for Markdown with its own Markdown: YAML frontmatter, then the article from its H1 on. The served Markdown is kept: the HTML path loses the whole Examples section and adds anchor links and repeated notes
+  - a `shopify.dev` `/docs/api/` rule with the existing `removeRanges` entry `{"from": "---", "to": "# "}` cuts from the first `---` block to the first H1, which removes the frontmatter. The article stays byte for byte as sent. A page without frontmatter or without an H1 stays as sent. No engine change
+  - the check URLs return 50,411 and 109,710 chars (was 52,651 and 111,839)
+  - not covered: Shopify's own Markdown has double-escaped code and links in example descriptions (literal backticks and `[text](url)` shown as text), escaped HTML tags in some notes, and an empty `### <name> reference` item at the end of mutation pages. Each example keeps all its language variants, and the kind label (`mutation`, `object`) under the H1 stays. Guide pages (`/docs/apps/...`) have no rule

@@ -199,6 +199,21 @@ fetch_with_rules() {
   done
 }
 
+@test "shopify.dev API reference returns the reference as clean Markdown" {
+  fetch_with_rules "https://shopify.dev/docs/api/admin-graphql/latest/mutations/collectionUpdate"
+  [[ "$stderr" == *"quality=null"* ]]
+  [[ "$output" == $'# collectionUpdate\n\nmutation\n\n'* ]]
+  for section in "## Arguments" "## CollectionUpdatePayload returns" "## Examples"; do
+    [[ "$output" == *$'\n'"$section"$'\n'* ]]
+  done
+  examples="$(grep -c '^\* ### ' <<<"$output" || true)"
+  [ "$examples" -ge 5 ]
+  queries="$(grep -c '^  ```graphql$' <<<"$output" || true)"
+  [ "$queries" -ge 5 ]
+  frontmatter="$(grep -cE '^(title|description|api_version|source_url):' <<<"$output" || true)"
+  [ "$frontmatter" -eq 0 ]
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]

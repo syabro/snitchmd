@@ -1,0 +1,62 @@
+diff --git a/docs/design.md b/docs/design.md
+index 8d2eaba..0d015b0 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -124,7 +124,12 @@ other fields it needs no DOM and keeps the request for Markdown; on an HTML answ
+ lines of top-level blocks (blocks inside lists, quotes, code or a longer HTML block never match).
+ A `removeRanges` entry `{from, to}` cuts once, from the first block whose first line starts with
+ `from` up to the first block starting with `to`, and only when `from` comes first: on a Discourse
+-thread it takes the metadata paragraph and the generated summary above the first post. An `unwrap`
++thread it takes the metadata paragraph and the generated summary above the first post. On
++documentation.g2.com and shopify.dev API reference pages the entry `{"from": "---", "to": "# "}`
++cuts from the first block starting with `---` up to the first H1: there the YAML frontmatter comes
++directly before the H1. It does not parse YAML: a `# ` line inside the frontmatter ends the cut
++early, and a page without frontmatter whose first H1 follows a `---` break loses the blocks between
++them. A page with no H1 comes out as sent. An `unwrap`
+ entry `{open, close, removeImages}` cuts each HTML block that is exactly `open` and the next block
+ that is exactly `close`, keeps what is between them, and with `removeImages` cuts the images there
+ (post avatars; `--include-images` does not bring them back). They run after `removeSections`.
+diff --git a/rules.json b/rules.json
+index 8b756d2..c245629 100644
+--- a/rules.json
++++ b/rules.json
+@@ -224,6 +224,13 @@
+       "removeRanges": [
+         { "from": "---", "to": "# " }
+       ]
++    },
++    {
++      "host": "shopify.dev",
++      "path": "/docs/api/",
++      "removeRanges": [
++        { "from": "---", "to": "# " }
++      ]
+     }
+   ]
+ }
+diff --git a/tests/rules.bats b/tests/rules.bats
+index 4951ebd..d014b1d 100644
+--- a/tests/rules.bats
++++ b/tests/rules.bats
+@@ -199,6 +199,21 @@ fetch_with_rules() {
+   done
+ }
+ 
++@test "shopify.dev API reference returns the reference as clean Markdown" {
++  fetch_with_rules "https://shopify.dev/docs/api/admin-graphql/latest/mutations/collectionUpdate"
++  [[ "$stderr" == *"quality=null"* ]]
++  [[ "$output" == $'# collectionUpdate\n\nmutation\n\n'* ]]
++  for section in "## Arguments" "## CollectionUpdatePayload returns" "## Examples"; do
++    [[ "$output" == *$'\n'"$section"$'\n'* ]]
++  done
++  examples="$(grep -c '^\* ### ' <<<"$output" || true)"
++  [ "$examples" -ge 5 ]
++  queries="$(grep -c '^  ```graphql$' <<<"$output" || true)"
++  [ "$queries" -ge 5 ]
++  frontmatter="$(grep -cE '^(title|description|api_version|source_url):' <<<"$output" || true)"
++  [ "$frontmatter" -eq 0 ]
++}
++
+ @test "x profile returns bio, pinned post, and recent posts" {
+   fetch_with_rules "https://x.com/can1357"
+   [[ "$output" == *"I break software for a living"* ]]
