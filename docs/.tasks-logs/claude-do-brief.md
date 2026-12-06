@@ -1,0 +1,68 @@
+# Worker brief for the SIT-027..038 batch
+
+You are the worker in a supervisor/worker run. The supervisor is another Claude session. The user (Max) must not be contacted. Never use AskUserQuestion. A product or business-logic question you cannot resolve goes to the supervisor in your report, with the reason; the task then gets parked.
+
+Project root: `/Users/syabro/code/labs/snitchmd`. Read `AGENTS.md` there first, then the docs your task needs (`docs/sites.md` holds the tasks, `docs/design.md` describes behaviour, `rules.json`, `tests/`, `Justfile`).
+
+## Requirement shape
+
+Each task is a business requirement: `snitchmd <url>` on a class of pages returns only the main content as clean valid Markdown. The way to get there is yours to choose. Do not overfit: no solution keyed to literal strings of one page, no per-page hacks. A fix must hold for the page class (the URL pattern in the task), and the check URLs are samples of that class, not the whole target. If the right fix is general (engine level) rather than per-site, say so in the plan.
+
+## Facts already established (verified in the supervisor session on 2026-12-06)
+
+- In default mode snitchmd sends `Accept: text/markdown,...`. If the server answers with Markdown, snitchmd passes it through as is (see `docs/design.md`, `patches/lightpanda.patch`). Such output shows `title="" quality=null` on stderr. CSS-based `remove` / `content` rules do not touch that text.
+- Sites that answered with their own Markdown: upwork.com, clay.com, apify.com, community.shopify.com, shopify.dev. documentation.g2.com showed `title="" quality=0.75`.
+- Sites that went through HTML extraction: apps.shopify.com, datarade.ai, capterra.com, n8n.io, freelancer.com, reddit.com.
+- `snitchmd --no-cache --wait-selector body <url>` forces the HTML path. Sizes seen, default vs HTML path: upwork 21586 vs 6947 chars, clay 5874 vs 2039, apify 36853 vs 31125, community.shopify 19400 vs 1132 (posts lost), g2 8045 vs 13281, shopify.dev 52651 vs 3531 (content lost).
+- A snapshot corpus with per-file problem notes lives in `.local/motherlode/` (gitignored): `REPORT.md` (grouped by domain and problem type), `issues.json`, `snapshots/<file>.md`. Use it as extra samples of each page class. Notes there were written by a small model; treat them as hints.
+- Rules are read from `$XDG_CONFIG_HOME/snitchmd/rules.json` (default `~/.config/snitchmd/`), downloaded from GitHub master. To test a local `rules.json`, point `XDG_CONFIG_HOME` at a temp dir inside the session scratch area. Do not write into `~/.config`.
+- Installed binary: `/Users/syabro/.local/bin/snitchmd`. `just dev` builds `dist/snitchmd` from `3rdparty/lightpanda` (minutes). `patches/lightpanda.patch` is the source of truth for engine edits (`just patch`).
+
+## Facts added after SIT-027 (commit 5560810)
+
+- A matching `rules.json` rule turns the `Accept: text/markdown` request off for that page, so a rule alone moves a site from its own Markdown to HTML extraction.
+- The HTML-to-Markdown converter is now the project's patched copy of quick_html2md in `3rdparty/lightpanda/src/rust/html2md` (blocks start on their own line, containers separate content, `<br>` is a hard break, pre-wrap newlines survive). The wrapper `src/rust/trafilatura/src/lib.rs` converts rs-trafilatura's `content_html` with it. Engine-level Markdown defects are fixed there, with unit tests, and the change must be written back with `just patch`.
+- Use `dist/snitchmd` (built by `just dev`) for checks, not the installed binary. After `just dev`, macOS may kill the copied binary at start (rc 137); remove `dist/snitchmd` and copy it again.
+- `docs/.tasks-logs/SIT-027/subagent_log.md` shows how the previous task was planned, checked (CommonMark parser via markdown-it, regression comparison on five reference pages) and closed. Reuse what fits.
+- The harness moves a Pi call to the background after about 180 s even with the timeout set. If that happens, wait for it, do nothing else meanwhile, and log it.
+- Dependency manifests: `cargo add` and other package-manager CLIs only. Hand edits of `Cargo.toml` are not allowed.
+
+## Hard rules
+
+- Network: anti-bot systems flag an IP after about 25 requests a day to one domain. Keep live fetches per domain low (aim under 10 per task). Save a page once (`--html-output FILE`, or the Markdown output) and iterate on the saved copy when possible.
+- No background processes: no `nohup`, `&`, `setsid`, `run_in_background`. Every command runs in the foreground with a timeout. Long commands (builds, Pi reviews) get `timeout: 600000` in the Bash call.
+- Stay inside the project root. Temp files go to `/private/tmp/claude-501/-Users-syabro-code-labs-snitchmd/7bf5df29-e388-456f-a026-76e0cf5f8a63/scratchpad/`. Never write into `$HOME`.
+- Git: never chain `git` with `&&`. Stage only files you changed for this task, by path. Other sessions may edit `website/`; leave it alone. No push. Commit format `<TYPE>: <description>` (FEAT, FIX, REFACTOR, CHORE, DOCS, STYLE, PERF, TEST), body says what and why. No AI attribution lines.
+- Dependency files are changed only through package manager CLIs.
+- If a standard project command fails (tests, build), fix the cause and rerun. Do not route around it with a skip flag. After five failed attempts stop and report.
+- Smallest complete change. No refactors, no helpers for hypothetical cases.
+- Do not edit markdown files with scripts; use Edit. Do not grep markdown for meaning; read the file.
+
+## Log
+
+Directory: `docs/.tasks-logs/<TASK-ID>/` (the supervisor creates it).
+- `subagent_log.md`: every step, decision and reason. Write a line only after the action happened and a tool confirmed it. No lines about future actions.
+- `details/NNN-<agent>-<skill>-request.md` and `-response.md`: full reviewer requests and answers.
+- In request files quote the task header line as `> - [ ] ID ...` so mdtask does not see a duplicate ID.
+- Always record: any conflict between instructions, and any place where you or a reviewer went beyond the instruction.
+
+## Steps
+
+1. Plan. Take the task with `mdtask view <ID>`. Write the plan: files, changes, behaviour checks (which URLs, what is verified, how validity of Markdown is judged). Send the plan for review to Pi (command below, `--thinking xhigh`). The request has three labelled parts: existing code facts, the plan, your assumptions. Apply the remarks. Then STOP and return the plan plus the review outcome to the supervisor as your final message. Do not write code before the supervisor approves.
+2. (Supervisor approves or returns the plan.)
+3. Code and behaviour check. Implement, add or extend tests the project already has for this kind of change (`tests/rules.bats`, `tests/sites.bats`, engine tests), run the checks from the plan, run the project's test commands that cover your change.
+4. Diff review by Pi (`--thinking xhigh`, read-only). State the exact scope (commit range or uncommitted changes) and the list of files. Fix every P0/P1. For the rest decide; if you decline, log the reason. Go on only with no open P0/P1.
+5. Ponytail by Pi (`--thinking medium`): send the task text and DoD verbatim as the requirements plus the diff, ask what in the change nobody asked for. Delete what is not required, rerun tests.
+6. Close. In `docs/sites.md`: mark the task `[x]`, add an `**Implemented:**` block inside the task body, update the description above `# Tasks` if the behaviour described there changed. Commit code, tests, docs and your log files together. Write a `TLDR` section at the top of `subagent_log.md` (before committing). Final message to the supervisor: TLDR, commit hash, how each check URL behaved (chars, what was verified), test commands run with results, open risks.
+
+## Pi review command
+
+```bash
+set -o pipefail
+SESSION_ID=$(uuidgen)
+pi -p --mode json --session-id "$SESSION_ID" --model openai-codex/gpt-6.1-sol --thinking xhigh --tools read,grep,find,ls @<request.md> < /dev/null \
+  | jq --unbuffered -rj 'select(.type=="message_update") | .assistantMessageEvent | select(.type=="text_delta") | .delta' \
+  | tee <response.md>
+```
+
+Run it from the project root, in the foreground, with `timeout: 600000` on the Bash call. For ponytail use `--thinking medium`. If Pi fails to start or returns nothing, record the exact error in the log and report it; do not substitute another reviewer.
