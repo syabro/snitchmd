@@ -109,6 +109,22 @@ fetch_with_rules() {
   [[ "$output" != *"llms.txt"* && "$output" != *"[Back to Templates]"* && "$output" != *"## More templates"* ]]
 }
 
+@test "freelancer project page returns only the job post as clean Markdown" {
+  fetch_with_rules "https://www.freelancer.com/projects/shopify-development/Set-Shopify-Bundles"
+  [[ "$output" == $'# Set Up 20 Shopify Bundles\n\n## '* ]]
+  [ "$(grep -c '^## ' <<<"$output")" -eq 1 ]
+  [[ "$output" == *$'\n\nProject ID: '* && "$output" == *$'\n\n### About the project\n\n'* ]]
+  # The description, its first and last paragraph.
+  [[ "$output" == *$'\n\nI need the first twenty bundle '* && "$output" == *$'\n\nI need 1 example done before I can proceed with the milestone.\n\n'* ]]
+  # Whole lines only: the description may mention the same words.
+  chrome="$(grep -cxF -e "### Looking to make some money?" -e "### Benefits of bidding on Freelancer" \
+    -e "It's free to sign up and bid on jobs" -e "Apply for similar jobs" <<<"$output" || true)"
+  [ "$chrome" -eq 0 ]
+  # Bids start with the bidder's profile link; the bid list opens with the average bid.
+  bids="$(grep -cE '^\[@|freelancers are bidding on average|^Awarded to' <<<"$output" || true)"
+  [ "$bids" -eq 0 ]
+}
+
 @test "x profile returns bio, pinned post, and recent posts" {
   fetch_with_rules "https://x.com/can1357"
   [[ "$output" == *"I break software for a living"* ]]

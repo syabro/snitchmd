@@ -1158,6 +1158,53 @@ index 0000000000000000000000000000000000000000..096f6d493a14e417cff67cc9c7da0f84
 +</div>
 +</body>
 +</html>
+diff --git a/src/browser/tests/snitchmd/freelancer_project.html b/src/browser/tests/snitchmd/freelancer_project.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..4404039e4d5c36a43180823ff5d9483e1301fe7e
+--- /dev/null
++++ b/src/browser/tests/snitchmd/freelancer_project.html
+@@ -0,0 +1,41 @@
++<!DOCTYPE html>
++<html><head><title>Sync Warehouse Stock Sheets | Freelancer</title>
++<style>.whitespace-pre-line{white-space:pre-line}</style></head>
++<body><app-root><app-logged-out-shell>
++<app-navigation-logged-out-home><div class="NavigationRoot"><fl-container class="NavigationContainer"><button class="Trigger">Hire freelancers</button><button class="Trigger">Find work</button><div class="NavigationSections"><a class="LinkElement" href="/login">Log In</a><a class="LinkElement" href="/signup">Sign Up</a><a class="ButtonElement" href="/post-project">Post a Project</a></div></fl-container></div></app-navigation-logged-out-home>
++<div class="MainContent-body NavSpacing"><app-project-view><app-project-view-logged-out><fl-container class="Content">
++<fl-container class="Content-main-container"><app-project-view-logged-out-main class="Content-main">
++  <app-project-view-logged-out-breadcrumbs class="mb-small"><fl-breadcrumbs class="Breadcrumbs"><div class="Breadcrumbs" role="list"><fl-breadcrumbs-item role="listitem"><a class="LinkElement" href="/">Freelancer</a></fl-breadcrumbs-item><fl-breadcrumbs-item role="listitem"><a class="LinkElement" href="/jobs">Jobs</a></fl-breadcrumbs-item><fl-breadcrumbs-item role="listitem"><a class="LinkElement" href="/jobs/data-entry">Data Entry</a></fl-breadcrumbs-item><fl-breadcrumbs-item class="Breadcrumbs-projectTitle" role="listitem"><a class="LinkElement" href="/projects/data-entry/sync-warehouse-stock-sheets">Sync Warehouse Stock Sheets</a></fl-breadcrumbs-item></div></fl-breadcrumbs></app-project-view-logged-out-breadcrumbs>
++  <div class="ContentContainer mb-mid">
++    <div class="Project-heading mb-small"><div class="Project-heading-title"><h1 class="text-body-24"> Sync Warehouse Stock Sheets </h1><h2 class="text-body-20 mb-small"> $250-750 USD </h2><div class="IconTextPair"><fl-tag class="mr-xxsmall"><div class="Tag"><div class="ContentTextSizeSetterContainer"><div class="Content"><p class="text-body-16 font-medium"> Closed </p></div></div></div></fl-tag><p class="mr-xxxsmall"> Posted <fl-relative-time><span class="font-normal text-body-16 text-foreground">3 days ago</span></fl-relative-time></p></div></div><div><h2 class="text-body-24 text-right"> $250-750 USD </h2><p class="text-right"> Paid on delivery </p></div></div>
++    <p class="Project-description whitespace-pre-line mb-mid">I keep stock counts for two warehouses in separate spreadsheets and need them merged into one sheet every evening.
++The tasks:
++- Match products by SKU across both sheets
++- Add the counts and flag negative totals
++- Keep a log of every change
++
++Deliver a script I can run myself and a short guide.</p>
++    <div class="mb-small"><fl-tag class="mr-xxsmall mb-xxsmall"><fl-link class="Tag"><a class="LinkElement" href="/jobs/data-entry"><div class="ContentTextSizeSetterContainer"><div class="Content"> Data Entry </div></div></a></fl-link></fl-tag><fl-tag class="mr-xxsmall mb-xxsmall"><fl-link class="Tag"><a class="LinkElement" href="/jobs/excel"><div class="ContentTextSizeSetterContainer"><div class="Content"> Excel </div></div></a></fl-link></fl-tag><fl-tag class="mr-xxsmall mb-xxsmall"><fl-link class="Tag"><a class="LinkElement" href="/jobs/python"><div class="ContentTextSizeSetterContainer"><div class="Content"> Python </div></div></a></fl-link></fl-tag></div>
++    <p class="text-body-12 mb-small">Project ID: 10000001</p>
++    <app-project-view-logged-out-about class="mb-mid"><h3 class="text-body-20 mb-xxsmall"> About the project </h3><fl-grid><fl-col class="IconText mb-xxsmall"><p> 12 proposals </p></fl-col><fl-col class="IconText mb-xxsmall"><p>Remote project</p></fl-col><fl-col class="IconText mb-xxsmall"><p> Active 2 hours ago </p></fl-col></fl-grid></app-project-view-logged-out-about>
++    <fl-grid><fl-col><app-project-view-logged-out-signup-bid-form class="mb-small"><h3 class="text-body-20 mb-xxsmall"> Looking to make some money? </h3><fl-label><span class="font-medium text-body-16 text-foreground"><label>Email address</label></span></fl-label><fl-input class="mb-mid"><input type="email"></fl-input><fl-button class="BidCta"><button class="ButtonElement">Apply for similar jobs</button></fl-button></app-project-view-logged-out-signup-bid-form></fl-col>
++    <fl-col><h3 class="text-body-20 mb-xxsmall"> Benefits of bidding on Freelancer </h3><div class="IconTextPair mb-small"><p>Set your budget and timeframe</p></div><div class="IconTextPair mb-small"><p>Get paid for your work</p></div><div class="IconTextPair mb-small"><p>Outline your proposal</p></div><div class="IconTextPair mb-small"><p>It's free to sign up and bid on jobs</p></div></fl-col></fl-grid>
++  </div>
++  <div class="ContentContainer mb-mid"><p class="text-body-20 font-bold mb-xxsmall"> 12 freelancers are bidding on average $400 USD for this job </p><fl-hr class="mb-mid"></fl-hr><app-project-view-logged-out-bid-list class="BidList">
++    <app-project-view-logged-out-bid-card class="mb-mid"><div class="User-bid"><div class="User-bid-info mr-small"><div class="User-bid-username"><fl-username class="mr-xxsmall"><span class="Username-userId font-bold text-body-20 text-foreground"><a class="LinkElement" href="/u/bidder_one">@bidder_one</a></span></fl-username></div><p class="User-bid-text whitespace-pre-line">Hello, I have merged stock spreadsheets for retail chains for many years and can write the script in Python with pandas. It will match the products by SKU, add the counts from both warehouses, flag every negative total in red and keep a change log in a separate tab. I will also write a short guide with screenshots so you can run it yourself every evening without help.</p></div><div><p class="text-body-16 mb-xxxsmall"><strong class="text-foreground text-body-16"> $400 USD </strong> in 5 days</p><fl-rating class="mb-xxsmall"><div class="RatingContainer"><div class="ValueBlock mr-xxxsmall"> 4.9 </div><div class="ReviewCount"> (120 reviews) </div></div></fl-rating></div></div></app-project-view-logged-out-bid-card>
++    <app-project-view-logged-out-bid-card class="mb-mid"><div class="User-bid"><div class="User-bid-info mr-small"><div class="User-bid-username"><fl-username class="mr-xxsmall"><span class="Username-userId font-bold text-body-20 text-foreground"><a class="LinkElement" href="/u/bidder_two">@bidder_two</a></span></fl-username></div><p class="User-bid-text whitespace-pre-line">Hi, this is a task I know well. I will build a small tool that reads both sheets, joins them on the SKU column, sums the stock, highlights the negative totals and writes every change into a log sheet with the date and the old and new values. You will get the source, a one page guide and two weeks of free support after delivery if anything in the sheets changes.</p></div><div><p class="text-body-16 mb-xxxsmall"><strong class="text-foreground text-body-16"> $350 USD </strong> in 4 days</p><fl-rating class="mb-xxsmall"><div class="RatingContainer"><div class="ValueBlock mr-xxxsmall"> 5.0 </div><div class="ReviewCount"> (37 reviews) </div></div></fl-rating></div></div></app-project-view-logged-out-bid-card>
++    <app-project-view-logged-out-bid-card class="mb-mid"><div class="User-bid"><div class="User-bid-info mr-small"><div class="User-bid-username"><fl-username class="mr-xxsmall"><span class="Username-userId font-bold text-body-20 text-foreground"><a class="LinkElement" href="/u/bidder_three">@bidder_three</a></span></fl-username></div><p class="User-bid-text whitespace-pre-line">Good evening, I am an Excel and Python developer with long experience in inventory work. My plan is to load both spreadsheets, normalise the SKU values, merge the rows, add the quantities and mark the negative ones. Every run appends its changes to a history sheet. I can start today and finish within the week, and the guide will explain each step in plain words.</p></div><div><p class="text-body-16 mb-xxxsmall"><strong class="text-foreground text-body-16"> $500 USD </strong> in 7 days</p><fl-rating class="mb-xxsmall"><div class="RatingContainer"><div class="ValueBlock mr-xxxsmall"> 4.8 </div><div class="ReviewCount"> (64 reviews) </div></div></fl-rating></div></div></app-project-view-logged-out-bid-card>
++    <app-project-view-logged-out-bid-card class="mb-mid"><div class="User-bid"><div class="User-bid-info mr-small"><div class="User-bid-username"><fl-username class="mr-xxsmall"><span class="Username-userId font-bold text-body-20 text-foreground"><a class="LinkElement" href="/u/bidder_four">@bidder_four</a></span></fl-username></div><p class="User-bid-text whitespace-pre-line">Hello there, I read your description carefully. The merge by SKU, the summed counts, the negative flags and the change log are all simple to automate with a script that runs in a few seconds. I have done the same for a furniture company with three warehouses last month and can share how that worked. Delivery includes the script, a sample run on your data and the guide.</p></div><div><p class="text-body-16 mb-xxxsmall"><strong class="text-foreground text-body-16"> $300 USD </strong> in 3 days</p><fl-rating class="mb-xxsmall"><div class="RatingContainer"><div class="ValueBlock mr-xxxsmall"> 5.0 </div><div class="ReviewCount"> (12 reviews) </div></div></fl-rating></div></div></app-project-view-logged-out-bid-card>
++    <app-project-view-logged-out-bid-card class="mb-mid"><div class="User-bid"><div class="User-bid-info mr-small"><div class="User-bid-username"><fl-username class="mr-xxsmall"><span class="Username-userId font-bold text-body-20 text-foreground"><a class="LinkElement" href="/u/bidder_five">@bidder_five</a></span></fl-username></div><p class="User-bid-text whitespace-pre-line">Hi, I can merge the two warehouse sheets into one every evening with a scheduled script. Matching is done on the SKU, the counts are added, negative totals get a flag column and each run writes a log entry. I work with spreadsheets every day and keep my code clean and commented, so you can change it later. The guide will cover installing, running and reading the log.</p></div><div><p class="text-body-16 mb-xxxsmall"><strong class="text-foreground text-body-16"> $450 USD </strong> in 6 days</p><fl-rating class="mb-xxsmall"><div class="RatingContainer"><div class="ValueBlock mr-xxxsmall"> 4.7 </div><div class="ReviewCount"> (88 reviews) </div></div></fl-rating></div></div></app-project-view-logged-out-bid-card>
++    <app-project-view-logged-out-bid-card class="mb-mid"><div class="User-bid"><div class="User-bid-info mr-small"><div class="User-bid-username"><fl-username class="mr-xxsmall"><span class="Username-userId font-bold text-body-20 text-foreground"><a class="LinkElement" href="/u/bidder_six">@bidder_six</a></span></fl-username></div><p class="User-bid-text whitespace-pre-line">Dear client, stock reconciliation between warehouses is my main area of work. The script will read both files, match the products by SKU, add the counts, flag the negative totals and record every change with a timestamp. After delivery I will walk you through the guide on a short call and fix anything that does not fit your sheets within the first month at no extra cost.</p></div><div><p class="text-body-16 mb-xxxsmall"><strong class="text-foreground text-body-16"> $380 USD </strong> in 5 days</p><fl-rating class="mb-xxsmall"><div class="RatingContainer"><div class="ValueBlock mr-xxxsmall"> 4.9 </div><div class="ReviewCount"> (205 reviews) </div></div></fl-rating></div></div></app-project-view-logged-out-bid-card>
++  </app-project-view-logged-out-bid-list></div>
++</app-project-view-logged-out-main></fl-container>
++<app-project-view-logged-out-side class="Content-side"><fl-container><div><div class="Cta-container"><fl-button class="Cta mb-mid"><a class="ButtonElement" href="/buyers/repost.php?id=10000001"><strong>Post a project like this</strong></a></fl-button></div></div>
++  <div class="Section mb-mid"><app-project-view-logged-out-client-info><h3 class="text-body-16 mb-small">About the client</h3><div class="FlexContainer mb-xxsmall"><p class="text-body-16">Leeds, United Kingdom</p></div><div class="FlexContainer mb-small"><p class="text-body-16">Member since Mar 3, 2019</p></div></app-project-view-logged-out-client-info></div>
++  <div class="Section mb-mid"><app-project-view-logged-out-job-list><h3 class="text-body-16 mb-small">Other jobs from this client</h3><a class="LinkElement" href="/projects/excel/clean-price-list">Clean a price list</a></app-project-view-logged-out-job-list></div>
++  <div class="PreviousNextJobContainer mb-mid"><a class="LinkElement" href="/projects/excel/previous">Previous job</a><a class="LinkElement" href="/projects/excel/next">Next job</a></div>
++  <div class="Section mb-mid"><app-project-view-logged-out-job-list><h3 class="text-body-16 mb-small">Similar jobs</h3><a class="LinkElement" href="/projects/excel/similar-one">Similar job one</a></app-project-view-logged-out-job-list></div>
++</fl-container></app-project-view-logged-out-side>
++</fl-container></app-project-view-logged-out></app-project-view></div>
++<app-footer-freelancer role="contentinfo"><div class="FooterSection"><a href="/about">About us</a><a href="/terms">Terms and Conditions</a></div></app-footer-freelancer>
++</app-logged-out-shell></app-root></body></html>
 diff --git a/src/browser/tests/snitchmd/job_card.html b/src/browser/tests/snitchmd/job_card.html
 new file mode 100644
 index 0000000000000000000000000000000000000000..298a1219e73063f3add58d8ea1ccd99778b55f51
@@ -2155,7 +2202,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..a1b8ed92e69dee755a0751be7db31be2d752e753 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..2df54e7dd9e94d5e770250843e58e543519a7bd3 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -2463,7 +2510,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..a1b8ed92e69dee755a0751be7db31be2
  
      // Injected scripts run against the DOM too.
      var scripts: std.ArrayList([]const u8) = .empty;
-@@ -862,6 +1044,746 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -862,6 +1044,796 @@ test "fetch: a markdown dump asks the server for markdown" {
      try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
  }
  
@@ -3028,6 +3075,41 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..a1b8ed92e69dee755a0751be7db31be2
 +    , try shippedRuleMarkdown("snitchmd/n8n_workflow.html", "https://n8n.io/workflows/1-sync-weekly-reports/"));
 +}
 +
++test "fetch: the shipped freelancer rule keeps only the project post" {
++    try testing.expectString(
++        \\# Sync Warehouse Stock Sheets
++        \\
++        \\## $250-750 USD
++        \\
++        \\Closed
++        \\
++        \\Posted 3 days ago
++        \\
++        \\Paid on delivery
++        \\
++        \\I keep stock counts for two warehouses in separate spreadsheets and need them merged into one sheet every evening.\
++        \\The tasks:\
++        \\\- Match products by SKU across both sheets\
++        \\\- Add the counts and flag negative totals\
++        \\\- Keep a log of every change
++        \\
++        \\Deliver a script I can run myself and a short guide.
++        \\
++        \\[Data Entry](/jobs/data-entry) [Excel](/jobs/excel) [Python](/jobs/python)
++        \\
++        \\Project ID: 10000001
++        \\
++        \\### About the project
++        \\
++        \\12 proposals
++        \\
++        \\Remote project
++        \\
++        \\Active 2 hours ago
++        \\
++    , try shippedRuleMarkdown("snitchmd/freelancer_project.html", "https://www.freelancer.com/projects/data-entry/sync-warehouse-stock-sheets"));
++}
++
 +test "fetch: the extractor keeps section headers and heading buttons, not page chrome" {
 +    var page = try testing.pageTest("snitchmd/content_tags.html", .{});
 +    defer page.close();
@@ -3165,6 +3247,21 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..a1b8ed92e69dee755a0751be7db31be2
 +    );
 +    try testing.expect(std.mem.find(u8, n8n_pair, "Headingless note") != null);
 +    try testing.expect(std.mem.find(u8, n8n_pair, "Banner text") == null);
++
++    // A wrapper that holds the post with the promo or the bids must stay.
++    const freelancer = try applyAndDump(
++        rules,
++        "https://www.freelancer.com/projects/excel/sync-sheets",
++        "",
++        \\<fl-grid class="ContentContainer"><div class="ContentContainer"><p class="Project-description">Post text</p>
++        \\<fl-grid><fl-col><app-project-view-logged-out-signup-bid-form><h3>Promo text</h3></app-project-view-logged-out-signup-bid-form></fl-col></fl-grid></div>
++        \\<div class="ContentContainer"><app-project-view-logged-out-bid-list><p>Bid text</p></app-project-view-logged-out-bid-list></div></fl-grid>
++    ,
++        a,
++    );
++    try testing.expect(std.mem.find(u8, freelancer, "Post text") != null);
++    try testing.expect(std.mem.find(u8, freelancer, "Promo text") == null);
++    try testing.expect(std.mem.find(u8, freelancer, "Bid text") == null);
 +}
 +
 +test "fetch: applySiteRule lets each CLI option override its part of the rule" {

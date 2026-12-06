@@ -1,0 +1,46 @@
+diff --git a/rules.json b/rules.json
+index 26763b3..5017fda 100644
+--- a/rules.json
++++ b/rules.json
+@@ -158,6 +158,16 @@
+         "body:has(n8n-demo) ul[class~=\"group/icons\"]",
+         "body:has(n8n-demo) section:has(header.section-header):not(:has(h1))"
+       ]
++    },
++    {
++      "host": "freelancer.com",
++      "path": "/projects/*/*/",
++      "content": "app-project-view-logged-out-main",
++      "remove": [
++        ".Project-heading > div:not(.Project-heading-title) > h2",
++        "fl-grid:has(app-project-view-logged-out-signup-bid-form):not(:has(.Project-description))",
++        ".ContentContainer:has(app-project-view-logged-out-bid-list):not(:has(.Project-description))"
++      ]
+     }
+   ]
+ }
+diff --git a/tests/rules.bats b/tests/rules.bats
+index 44d18c6..48031b8 100644
+--- a/tests/rules.bats
++++ b/tests/rules.bats
+@@ -109,6 +109,20 @@ fetch_with_rules() {
+   [[ "$output" != *"llms.txt"* && "$output" != *"[Back to Templates]"* && "$output" != *"## More templates"* ]]
+ }
+ 
++@test "freelancer project page returns only the job post as clean Markdown" {
++  fetch_with_rules "https://www.freelancer.com/projects/shopify-development/Set-Shopify-Bundles"
++  [[ "$output" == $'# Set Up 20 Shopify Bundles\n\n## '* ]]
++  [ "$(grep -c '^## ' <<<"$output")" -eq 1 ]
++  [[ "$output" == *$'\n\nProject ID: '* && "$output" == *$'\n\n### About the project\n\n'* ]]
++  # Whole lines only: the description may mention the same words.
++  chrome="$(grep -cxF -e "### Looking to make some money?" -e "### Benefits of bidding on Freelancer" \
++    -e "It's free to sign up and bid on jobs" -e "Apply for similar jobs" <<<"$output" || true)"
++  [ "$chrome" -eq 0 ]
++  # Bids start with the bidder's profile link; the bid list opens with the average bid.
++  bids="$(grep -cE '^\[@|freelancers are bidding on average|^Awarded to' <<<"$output" || true)"
++  [ "$bids" -eq 0 ]
++}
++
+ @test "x profile returns bio, pinned post, and recent posts" {
+   fetch_with_rules "https://x.com/can1357"
+   [[ "$output" == *"I break software for a living"* ]]

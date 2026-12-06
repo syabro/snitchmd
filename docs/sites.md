@@ -308,13 +308,19 @@ network fetching.
   - the check URLs return 3,830, 2,011 and 1,273 chars (was 10,588, 3,056 and 3,115): the pair page as H1, intro, "Build your own", the supported actions of both apps as tables, FAQ with its questions as H3; workflows as H1, Created by, Last update, Categories and the full description
   - not covered: single-app integration pages `/integrations/<app>/` (a different layout, mostly a grid of hundreds of integration links); the how-to-connect step and the integration details (app descriptions with docs links), dropped by rs-trafilatura because their containers' classes contain `widget`; the supported-action tab labels (Order, Product…), which are buttons, so each table's first row is its header; a one-row table would come out as run-together text (rs-trafilatura flattens it); 8225's description has no lists in the site's HTML; `Last update` repeats in the site's own text
 
-- [ ] SIT-033 Return clean valid Markdown for Freelancer project pages		#extraction
+- [x] SIT-033 Return clean valid Markdown for Freelancer project pages		#extraction
   Freelancer project pages (`freelancer.com/projects/<category>/<slug>`) return only the job post as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://www.freelancer.com/projects/project-management/Skilled-Trades-Candidate-Sourcing`
   - `https://www.freelancer.com/projects/shopify-development/Set-Shopify-Bundles`
   - `https://www.freelancer.com/projects/data-scraping/youtube-business-leads-scrape`
+
+  **Implemented:**
+  - a `freelancer.com` rule for `/projects/*/*/` extracts the project's main column and drops the second copy of the budget heading, the sign-up promo ("Looking to make some money?", "Benefits of bidding on Freelancer") and the bid list with its average-bid line and the "Awarded to" card. Without the bid removal rs-trafilatura took the bids as the main content on some pages. The promo and bid removals never match a container that holds the description
+  - no engine change: the output was already valid Markdown; the defects were the duplicate budget, the promo and the risk of bids
+  - the check URLs return 2,228, 1,388 and 1,569 chars (was 2,438, 1,592 and 1,778): H1, budget as H2, status, posted, Paid on delivery (fixed price), description, skill tags, Project ID and About the project (proposals, remote, last active)
+  - not covered: About the client in the right column (rs-trafilatura keeps only the main column, also when the rule's content spans both); country subdomains such as `vn.freelancer.com` (rule hosts match exactly); description lines starting with `-` or `1.` stay escaped text lines, as the site sends plain text
 
 - [ ] SIT-034 Return clean valid Markdown for Clay integration and template pages		#extraction
   Clay integration (`clay.com/integrations/...`) and template (`clay.com/templates/<slug>`) pages return only their own content as clean valid Markdown.

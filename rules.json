@@ -158,6 +158,16 @@
         "body:has(n8n-demo) ul[class~=\"group/icons\"]",
         "body:has(n8n-demo) section:has(header.section-header):not(:has(h1))"
       ]
+    },
+    {
+      "host": "freelancer.com",
+      "path": "/projects/*/*/",
+      "content": "app-project-view-logged-out-main",
+      "remove": [
+        ".Project-heading > div:not(.Project-heading-title) > h2",
+        "fl-grid:has(app-project-view-logged-out-signup-bid-form):not(:has(.Project-description))",
+        ".ContentContainer:has(app-project-view-logged-out-bid-list):not(:has(.Project-description))"
+      ]
     }
   ]
 }

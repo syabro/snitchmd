@@ -1,0 +1,2 @@
+Review scope is the supplied SIT-033 diffs. Inspected files will be rules.json, tests/rules.bats, 3rdparty/lightpanda/src/lightpanda.zig, and 3rdparty/lightpanda/src/browser/tests/snitchmd/freelancer_project.html. patches/lightpanda.patch is treated only as their transport.
+VERDICT: nothing to delete
