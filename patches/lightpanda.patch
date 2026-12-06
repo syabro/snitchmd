@@ -855,6 +855,131 @@ index 0000000000000000000000000000000000000000..7bd5ed767e2a418d3a47d1ee94ca7861
 +  <form><input name="user"><input name="pass" type="password"><button>SignInButton</button></form>
 +</body>
 +</html>
+diff --git a/src/browser/tests/snitchmd/reddit_post.html b/src/browser/tests/snitchmd/reddit_post.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..0119f9cffb4aab1a3c667157b5a2b16d2e3bb4c8
+--- /dev/null
++++ b/src/browser/tests/snitchmd/reddit_post.html
+@@ -0,0 +1,119 @@
++<!DOCTYPE html>
++<html>
++<head><title>Splitting a monorepo build cache : r/devtools</title>
++<style>.pre{white-space:pre-wrap}.hidden{display:none}</style></head>
++<body>
++  <header><a href="/">Reddit</a><a href="/login/">Log In</a></header>
++  <main id="main-content">
++    <shreddit-post id="t3_abc">
++      <h1 slot="title">
++        Splitting a monorepo build cache
++      </h1>
++      <div slot="post-flair"><a href="/r/devtools/?f=flair_name%3A%22Question%22">
++          <div>
++        Question
++      </div>
++        </a></div>
++      <div slot="text-body">
++        <p>
++          We keep one remote build cache for twelve services and every deploy evicts the others.
++        </p><p>
++          Has anyone split the cache per service, and did hit rates drop?
++        </p>
++      </div>
++      <div slot="post-archived-banner"><span>Archived post. New comments cannot be posted and votes cannot be cast.</span></div>
++      <rpl-action-bar><div aria-label="Actions available for this post"><span><faceplate-number number="42">42</faceplate-number></span><button>Share</button></div></rpl-action-bar>
++    </shreddit-post>
++    <shreddit-comments-page-ad class="promotedlink">
++      <a href="https://alb.reddit.com/cr?za=1">Try BuildBox</a>
++      <a href="/user/buildbox/">
++        buildbox</a> <span>•</span> <span>0:00</span><span> / 0:00</span>
++    </shreddit-comments-page-ad>
++    <comment-body-header>
++      <shreddit-comments-sort-dropdown><div slot="comment-sort"><span aria-hidden="true">
++        Sort by:
++      </span><div>Open comment sort options</div></div></shreddit-comments-sort-dropdown>
++    </comment-body-header>
++    <section aria-label="Comments">
++      <h1>
++        Comments Section
++      </h1>
++      <shreddit-comment-tree>
++        <shreddit-comment author="AutoModerator">
++          <details open><summary>
++            <div slot="commentAvatar"><a href="https://www.reddit.com/user/AutoModerator/"><img src="/avatar.png" alt=""></a></div>
++            <div slot="commentMeta">
++              <a href="https://www.reddit.com/user/AutoModerator/">
++                AutoModerator
++              </a>
++              <span>MOD</span> <span aria-hidden="true">•</span>
++              <a href="https://www.reddit.com/r/devtools/comments/abc/comment/c1/"><faceplate-timeago><time datetime="2026-01-01">1y ago</time></faceplate-timeago></a>
++            </div>
++          </summary>
++          <div slot="comment"><shreddit-mod-comment>
++            <faceplate-tracker><div>
++              Moderator Announcement
++              <a href="#">Read More »</a>
++            </div></faceplate-tracker>
++            <span class="hidden"><div><p><em>I am a bot. Please </em><a href="/message/compose/?to=/r/devtools"><em>contact the moderators</em></a><em> if you have questions.</em></p></div></span>
++          </shreddit-mod-comment></div>
++          <shreddit-comment-action-row><span>Vote</span><faceplate-number number="1">1</faceplate-number><button>Reply</button></shreddit-comment-action-row>
++          </details>
++        </shreddit-comment>
++        <shreddit-comment author="alice">
++          <details open><summary>
++            <div slot="commentAvatar"><a href="https://www.reddit.com/user/alice/"><img src="/avatar.png" alt=""></a></div>
++            <div slot="commentMeta">
++              <a href="https://www.reddit.com/user/alice/">
++                alice
++              </a>
++              <span aria-hidden="true">•</span>
++              <a href="https://www.reddit.com/r/devtools/comments/abc/comment/c2/"><faceplate-timeago><time datetime="2026-01-02">1y ago</time></faceplate-timeago></a>
++            </div>
++          </summary>
++          <div slot="comment"><p>
++            We split it per service last year and hit rates went up, not down.
++          </p></div>
++          <shreddit-comment-action-row><span>Vote</span><faceplate-number number="7">7</faceplate-number><button>Reply</button></shreddit-comment-action-row>
++          </details>
++        </shreddit-comment>
++        <shreddit-comment author="bob">
++          <details open><summary>
++            <div slot="commentAvatar"><a href="https://www.reddit.com/user/bob/"><img src="/avatar.png" alt=""></a></div>
++            <div slot="commentMeta">
++              <a href="https://www.reddit.com/user/bob/">
++                bob
++              </a>
++              <span>OP</span> <span aria-hidden="true">•</span>
++              <a href="https://www.reddit.com/r/devtools/comments/abc/comment/c3/"><faceplate-timeago><time datetime="2026-01-03">1y ago</time></faceplate-timeago></a>
++            </div>
++          </summary>
++          <div slot="comment"><p class="pre">Which store do you use?
++Ours is  S3	with a TTL.</p></div>
++          <shreddit-comment-action-row><span>Vote</span><faceplate-number number="2">2</faceplate-number><button>Reply</button></shreddit-comment-action-row>
++          </details>
++        </shreddit-comment>
++        <shreddit-comment author="alice">
++          <details open><summary>
++            <div slot="commentAvatar"><a href="https://www.reddit.com/user/alice/"><img src="/avatar.png" alt=""></a></div>
++            <div slot="commentMeta">
++              <a href="https://www.reddit.com/user/alice/">
++                alice
++              </a>
++              <span aria-hidden="true">•</span>
++              <a href="https://www.reddit.com/r/devtools/comments/abc/comment/c4/"><faceplate-timeago><time datetime="2026-01-04">1y ago</time></faceplate-timeago></a>
++            </div>
++          </summary>
++          <div slot="comment"><p>
++            GCS, with a <code>max-age</code> of seven days per service bucket.
++          </p></div>
++          <shreddit-comment-action-row><span>Vote</span><faceplate-number number="3">3</faceplate-number><button>Reply</button></shreddit-comment-action-row>
++          </details>
++        </shreddit-comment>
++      </shreddit-comment-tree>
++    </section>
++  </main>
++  <aside><h2>Related answers</h2><a href="/r/devtools/comments/zzz/other/">Another post</a></aside>
++  <footer>Reddit, Inc. © 2026</footer>
++</body>
++</html>
 diff --git a/src/browser/tests/snitchmd/site_rules.html b/src/browser/tests/snitchmd/site_rules.html
 new file mode 100644
 index 0000000000000000000000000000000000000000..2b3e35bbc56e617ab6f125c6e280d76da99dd12c
@@ -1409,7 +1534,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..bdd0e97d96766a95b7192b497343fab55b542c40 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..05f7bdea0d500090afc4af94d8be2249a1a20df5 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -1691,7 +1816,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..bdd0e97d96766a95b7192b497343fab5
  
      // Injected scripts run against the DOM too.
      var scripts: std.ArrayList([]const u8) = .empty;
-@@ -862,6 +1025,231 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -862,6 +1025,277 @@ test "fetch: a markdown dump asks the server for markdown" {
      try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
  }
  
@@ -1814,6 +1939,52 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..bdd0e97d96766a95b7192b497343fab5
 +        \\- **USA**\
 +        \\  Orlando
 +        \\- 1,078 hours
++        \\
++    , aw.written());
++}
++
++test "fetch: the shipped reddit rule and the extractor keep each comment with its author" {
++    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
++        error.FileNotFound => return error.SkipZigTest,
++        else => return err,
++    };
++    const matched = site_rules.match(try site_rules.parse(testing.arena_allocator, bytes), "https://www.reddit.com/r/devtools/comments/abc/splitting/").?;
++    const rule: RuleOpts = .{ .content = matched.content, .remove = matched.remove };
++
++    var page = try testing.pageTest("snitchmd/reddit_post.html", .{});
++    defer page.close();
++    const frame = page.frame().?;
++    try removeMatching(frame, rule.remove);
++
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{}, .rule = rule }, frame, false, &aw.writer);
++    // Pre-wrap keeps its newline as a hard break; its repeated spaces and tab
++    // collapse, as a Markdown paragraph cannot carry them.
++    try testing.expectString(
++        \\# Splitting a monorepo build cache
++        \\
++        \\[Question](/r/devtools/?f=flair_name%3A%22Question%22)
++        \\
++        \\We keep one remote build cache for twelve services and every deploy evicts the others.
++        \\
++        \\Has anyone split the cache per service, and did hit rates drop?
++        \\
++        \\[AutoModerator](https://www.reddit.com/user/AutoModerator/) MOD
++        \\
++        \\*I am a bot. Please* [*contact the moderators*](/message/compose/?to=/r/devtools) *if you have questions.*
++        \\
++        \\[alice](https://www.reddit.com/user/alice/)
++        \\
++        \\We split it per service last year and hit rates went up, not down.
++        \\
++        \\[bob](https://www.reddit.com/user/bob/) OP
++        \\
++        \\Which store do you use?\
++        \\Ours is S3 with a TTL.
++        \\
++        \\[alice](https://www.reddit.com/user/alice/)
++        \\
++        \\GCS, with a `max-age` of seven days per service bucket.
 +        \\
 +    , aw.written());
 +}
@@ -3619,10 +3790,10 @@ index 0000000000000000000000000000000000000000..233f93c651ddc736f7be2862c608e7da
 +Licensed under either of Apache License, Version 2.0 or MIT license at your option.
 diff --git a/src/rust/html2md/src/converter.rs b/src/rust/html2md/src/converter.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..92f5db6cbf26f68d3835a509cfd08891affcd2c7
+index 0000000000000000000000000000000000000000..d74265a57562110fbe7034f23b38fa462eb6cffe
 --- /dev/null
 +++ b/src/rust/html2md/src/converter.rs
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,166 @@
 +//! Core conversion logic for HTML to Markdown.
 +
 +use dom_query::Selection;
@@ -3754,25 +3925,7 @@ index 0000000000000000000000000000000000000000..92f5db6cbf26f68d3835a509cfd08891
 +    if let Some(node) = sel.nodes().first() {
 +        for child in node.children() {
 +            if child.is_text() {
-+                let text = child.text();
-+                if text.trim().is_empty() {
-+                    // Whitespace-only text node: emit at most a single space separator
-+                    if !output.ends_with(' ') && !output.ends_with('\n') {
-+                        output.push(' ');
-+                    }
-+                    continue;
-+                }
-+                // snitchmd: a list item's continuation line starts after its indent.
-+                let line_start = output.is_empty()
-+                    || output.trim_end_matches(' ').ends_with('\n');
-+                // snitchmd: HTML collapses whitespace at a line start (after <br> or
-+                // a block); kept, a newline there would end the paragraph.
-+                let text = if line_start { text.trim_start() } else { &text };
-+                if options.escape_special_chars {
-+                    output.push_str(&escape_markdown_text(text, line_start));
-+                } else {
-+                    output.push_str(text);
-+                }
++                push_text(output, &child.text(), options);
 +            } else if child.is_element() {
 +                let child_sel = Selection::from(child);
 +                convert_node(&child_sel, output, options, depth);
@@ -3780,9 +3933,36 @@ index 0000000000000000000000000000000000000000..92f5db6cbf26f68d3835a509cfd08891
 +        }
 +    }
 +}
++
++/// snitchmd: writes a text node the way HTML renders it (`white-space: normal`):
++/// each whitespace run is one space, and none at a line start or after a space.
++/// Source newlines and indentation kept as is split headings and links and turn
++/// lines into code blocks. Newlines that matter reach here as `<br>`; `pre`,
++/// inline `code` and table cells are converted from their own text.
++pub(crate) fn push_text(output: &mut String, text: &str, options: &MarkdownOptions) {
++    if text.starts_with(|c: char| c.is_ascii_whitespace()) {
++        blocks::push_space(output);
++    }
++    let mut words = text.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
++    if words.is_empty() {
++        return;
++    }
++    // The trailing space goes through escaping: `1. ` or `+ ` before an
++    // element is a list marker only with it.
++    if text.ends_with(|c: char| c.is_ascii_whitespace()) {
++        words.push(' ');
++    }
++    // A list item's continuation line starts after its indent.
++    let line_start = output.is_empty() || output.trim_end_matches(' ').ends_with('\n');
++    if options.escape_special_chars {
++        output.push_str(&escape_markdown_text(&words, line_start));
++    } else {
++        output.push_str(&words);
++    }
++}
 diff --git a/src/rust/html2md/src/elements/blocks.rs b/src/rust/html2md/src/elements/blocks.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..8dd6ba8c88f51cd57e0d54fc681ae721e72ec904
+index 0000000000000000000000000000000000000000..2bcd14ba147a38e6b2ee6d40fcde785fa2ee7cb6
 --- /dev/null
 +++ b/src/rust/html2md/src/elements/blocks.rs
 @@ -0,0 +1,221 @@
@@ -3917,7 +4097,7 @@ index 0000000000000000000000000000000000000000..8dd6ba8c88f51cd57e0d54fc681ae721
 +    true
 +}
 +
-+fn push_space(output: &mut String) {
++pub(crate) fn push_space(output: &mut String) {
 +    if !output.is_empty() && !output.ends_with([' ', '\n']) {
 +        output.push(' ');
 +    }
@@ -4123,17 +4303,17 @@ index 0000000000000000000000000000000000000000..6121389c4975299f85bb8f09d448f514
 +}
 diff --git a/src/rust/html2md/src/elements/inline.rs b/src/rust/html2md/src/elements/inline.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..8564140cbabd9e24b5819c027372c0bdd6ee877e
+index 0000000000000000000000000000000000000000..4c24049885d6d60b76c25ff844e6f03c84bf272a
 --- /dev/null
 +++ b/src/rust/html2md/src/elements/inline.rs
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,282 @@
 +//! Inline element conversion (bold, italic, links, images, etc.)
 +
 +use dom_query::Selection;
 +
-+use crate::converter::convert_node;
++use crate::converter::{convert_node, push_text};
 +use crate::options::MarkdownOptions;
-+use crate::utils::{escape_markdown_text, escape_url, get_tag_name, resolve_url};
++use crate::utils::{escape_url, get_tag_name, resolve_url};
 +
 +/// Convert inline content within an element.
 +pub(crate) fn convert_inline_content(
@@ -4157,21 +4337,7 @@ index 0000000000000000000000000000000000000000..8564140cbabd9e24b5819c027372c0bd
 +    if let Some(node) = sel.nodes().first() {
 +        for child in node.children() {
 +            if child.is_text() {
-+                // Check if we're at true line start in the output buffer.
-+                // Inside headings (### ), blockquotes (> ), etc., the line
-+                // already has a prefix so positional escaping is unnecessary.
-+                // snitchmd: a list item's continuation line starts after its indent.
-+                let line_start = output.is_empty()
-+                    || output.trim_end_matches(' ').ends_with('\n');
-+                let text = child.text();
-+                // snitchmd: HTML collapses whitespace at a line start (after <br> or
-+                // a block); kept, a newline there would end the paragraph.
-+                let text = if line_start { text.trim_start() } else { &text };
-+                if options.escape_special_chars {
-+                    output.push_str(&escape_markdown_text(text, line_start));
-+                } else {
-+                    output.push_str(text);
-+                }
++                push_text(output, &child.text(), options);
 +            } else if child.is_element() {
 +                let child_sel = Selection::from(child);
 +                let tag = get_tag_name(&child_sel);
@@ -4188,45 +4354,23 @@ index 0000000000000000000000000000000000000000..8564140cbabd9e24b5819c027372c0bd
 +}
 +
 +/// Convert strong/bold element.
-+/// Returns false if the element is empty and should be skipped.
 +pub(crate) fn convert_strong(
 +    sel: &Selection,
 +    output: &mut String,
 +    options: &MarkdownOptions,
 +    depth: usize,
 +) {
-+    let start_len = output.len();
-+    output.push_str("**");
-+    let content_start = output.len();
-+    convert_inline_content(sel, output, options, depth);
-+
-+    // If no content was added, remove the opening marker
-+    if output.len() == content_start {
-+        output.truncate(start_len);
-+    } else {
-+        output.push_str("**");
-+    }
++    convert_wrapped(sel, output, options, depth, "**", "**");
 +}
 +
 +/// Convert emphasis/italic element.
-+/// Returns false if the element is empty and should be skipped.
 +pub(crate) fn convert_emphasis(
 +    sel: &Selection,
 +    output: &mut String,
 +    options: &MarkdownOptions,
 +    depth: usize,
 +) {
-+    let start_len = output.len();
-+    output.push('*');
-+    let content_start = output.len();
-+    convert_inline_content(sel, output, options, depth);
-+
-+    // If no content was added, remove the opening marker
-+    if output.len() == content_start {
-+        output.truncate(start_len);
-+    } else {
-+        output.push('*');
-+    }
++    convert_wrapped(sel, output, options, depth, "*", "*");
 +}
 +
 +/// Convert strikethrough element (<del>, <s>, <strike>).
@@ -4236,22 +4380,14 @@ index 0000000000000000000000000000000000000000..8564140cbabd9e24b5819c027372c0bd
 +    options: &MarkdownOptions,
 +    depth: usize,
 +) {
-+    let start_len = output.len();
-+    output.push_str("~~");
-+    let content_start = output.len();
-+    convert_inline_content(sel, output, options, depth);
-+
-+    // If no content was added, remove the opening marker
-+    if output.len() == content_start {
-+        output.truncate(start_len);
-+    } else {
-+        output.push_str("~~");
-+    }
++    convert_wrapped(sel, output, options, depth, "~~", "~~");
 +}
 +
 +/// Convert link element.
 +/// If href is missing or empty, outputs just the link text.
 +/// Resolves relative URLs against base_url if configured.
++/// snitchmd: a link without text (an avatar with images off, a timestamp the
++/// extractor removed) is written as nothing; `[](url)` shows nothing either.
 +pub(crate) fn convert_link(
 +    sel: &Selection,
 +    output: &mut String,
@@ -4268,12 +4404,40 @@ index 0000000000000000000000000000000000000000..8564140cbabd9e24b5819c027372c0bd
 +
 +    // Resolve URL against base if configured
 +    let resolved_url = resolve_url(&href, options);
++    let close = format!("]({})", escape_url(&resolved_url));
++    convert_wrapped(sel, output, options, depth, "[", &close);
++}
 +
-+    output.push('[');
++/// snitchmd: writes the element's content between `open` and `close`, or nothing
++/// when it has none. Spaces at the content's edges go outside the markers: inside,
++/// `*a *` is no emphasis in CommonMark, and dropping them would glue words.
++fn convert_wrapped(
++    sel: &Selection,
++    output: &mut String,
++    options: &MarkdownOptions,
++    depth: usize,
++    open: &str,
++    close: &str,
++) {
++    let start = output.len();
++    output.push_str(open);
 +    convert_inline_content(sel, output, options, depth);
-+    output.push_str("](");
-+    output.push_str(&escape_url(&resolved_url));
-+    output.push(')');
++    let content = output.split_off(start + open.len());
++    output.truncate(start);
++
++    let inner = content.trim_matches(' ');
++    if content.starts_with(' ') || inner.is_empty() && !content.is_empty() {
++        super::blocks::push_space(output);
++    }
++    if inner.is_empty() {
++        return;
++    }
++    output.push_str(open);
++    output.push_str(inner);
++    output.push_str(close);
++    if content.ends_with(' ') {
++        output.push(' ');
++    }
 +}
 +
 +/// Convert image element.
@@ -4399,6 +4563,7 @@ index 0000000000000000000000000000000000000000..8564140cbabd9e24b5819c027372c0bd
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
++    use crate::utils::escape_markdown_text;
 +
 +    #[test]
 +    fn test_count_max_consecutive_backticks() {
@@ -4685,10 +4850,10 @@ index 0000000000000000000000000000000000000000..eea6ef86d3ccad09340d2358c8f56bec
 +}
 diff --git a/src/rust/html2md/src/lib.rs b/src/rust/html2md/src/lib.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..d14cc21b9c5bf0da427fdb33844c3dfd39d92fe2
+index 0000000000000000000000000000000000000000..b20b4972485d617570cc09705dbe373058b110b5
 --- /dev/null
 +++ b/src/rust/html2md/src/lib.rs
-@@ -0,0 +1,877 @@
+@@ -0,0 +1,931 @@
 +//! Fast HTML to Markdown conversion with GFM support.
 +//!
 +//! # Features
@@ -5565,6 +5730,60 @@ index 0000000000000000000000000000000000000000..d14cc21b9c5bf0da427fdb33844c3dfd
 +        assert_eq!(escaped("<p>a\\</p><p>b</p>"), "a\\\\\n\nb\n");
 +        assert_eq!(escaped("<p>a\\<br>b</p>"), "a\\\\\\\nb\n");
 +    }
++
++    // ==================== snitchmd: HTML whitespace and empty inline constructs ====================
++
++    #[test]
++    fn test_source_whitespace_collapses_to_one_space() {
++        assert_eq!(html_to_markdown("<h1>\n    Title here \n  </h1>"), "# Title here\n");
++        assert_eq!(html_to_markdown("<a href=\"/r/x/\">\n\n      Support\n  </a>"), "[Support](/r/x/)\n");
++        assert_eq!(html_to_markdown("<p>one\n      two\t\tthree</p>"), "one two three\n");
++        assert_eq!(html_to_markdown("<div>a</div>\n    <div>\n      b\n    </div>"), "a\n\nb\n");
++        assert_eq!(html_to_markdown("<ul><li>\n  a\n  b\n</li></ul>"), "- a b\n");
++    }
++
++    #[test]
++    fn test_whitespace_does_not_touch_code_or_breaks() {
++        assert_eq!(html_to_markdown("<pre><code>a\n    b  c</code></pre>"), "```\na\n    b  c\n```\n");
++        assert_eq!(html_to_markdown("<p>x <code>a  b</code> y</p>"), "x `a  b` y\n");
++        assert_eq!(html_to_markdown("<p>a<br>\n    b<br>c</p>"), "a\\\nb\\\nc\n");
++    }
++
++    #[test]
++    fn test_edge_spaces_move_outside_markers() {
++        assert_eq!(html_to_markdown("<p>a<em> b </em>c</p>"), "a *b* c\n");
++        assert_eq!(html_to_markdown("<p>a<strong> </strong>b</p>"), "a b\n");
++        assert_eq!(html_to_markdown("<p>a<a href=\"u\"> b</a>c</p>"), "a [b](u)c\n");
++        assert_eq!(
++            html_to_markdown(r#"<p><em>I am a bot. Please </em><a href="/m"><em>contact us</em></a><em> if needed.</em></p>"#),
++            "*I am a bot. Please* [*contact us*](/m) *if needed.*\n"
++        );
++    }
++
++    #[test]
++    fn test_marker_before_an_element_stays_escaped() {
++        assert_eq!(escaped("<p>1. <strong>First</strong></p>"), "1\\. **First**\n");
++        assert_eq!(escaped("<p>+ <code>x</code></p>"), "\\+ `x`\n");
++        assert_eq!(escaped("<p>- <em>y</em></p>"), "\\- *y*\n");
++    }
++
++    #[test]
++    fn test_dash_line_is_not_a_thematic_break() {
++        assert_eq!(escaped("<p>a</p><p>-----</p><p>b</p>"), "a\n\n\\-----\n\nb\n");
++        assert_eq!(escaped("<p>a -----</p><p>-x</p>"), "a -----\n\n-x\n");
++    }
++
++    #[test]
++    fn test_link_without_text_is_dropped() {
++        assert_eq!(html_to_markdown(r#"<p>a <a href="/u/x"></a> b</p>"#), "a b\n");
++        assert_eq!(html_to_markdown(r#"<p>a<a href="/c/1">  </a>b</p>"#), "a b\n");
++        let no_images = MarkdownOptions::new().include_images(false);
++        assert_eq!(
++            html_to_markdown_with_options(r#"<p>a <a href="/u/x"><img src="p.png"></a> b</p>"#, &no_images),
++            "a b\n"
++        );
++        assert_eq!(html_to_markdown(r#"<a href="/u/x"><img src="p.png" alt="P"></a>"#), "[![P](p.png)](/u/x)\n");
++    }
 +}
 diff --git a/src/rust/html2md/src/options.rs b/src/rust/html2md/src/options.rs
 new file mode 100644
@@ -5756,10 +5975,10 @@ index 0000000000000000000000000000000000000000..29c60e8f4bbe5ad38cf1d306b5e7688b
 +}
 diff --git a/src/rust/html2md/src/utils.rs b/src/rust/html2md/src/utils.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..d0cfdb84980fa128ac67350ab7e10f0c6dbe946d
+index 0000000000000000000000000000000000000000..aec69c70a5639f1734d6f0ed4ed7c7b31437410c
 --- /dev/null
 +++ b/src/rust/html2md/src/utils.rs
-@@ -0,0 +1,261 @@
+@@ -0,0 +1,266 @@
 +//! Utility functions for HTML to Markdown conversion.
 +
 +use dom_query::Selection;
@@ -5912,6 +6131,11 @@ index 0000000000000000000000000000000000000000..d0cfdb84980fa128ac67350ab7e10f0c
 +            }
 +            // Unordered list markers: only at line start followed by space
 +            '-' | '+' if at_line_start && i + 1 < len && bytes[i + 1] == b' ' => {
++                result.push('\\');
++                result.push(c);
++            }
++            // snitchmd: a line of dashes such as `-----` is a thematic break.
++            '-' if at_line_start && text[i..].split('\n').next().is_some_and(|l| l.trim_end().bytes().all(|b| b == b'-')) => {
 +                result.push('\\');
 +                result.push(c);
 +            }

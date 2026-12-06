@@ -237,11 +237,17 @@ network fetching.
   - Markdown comes from a patched quick_html2md vendored into the Lightpanda tree: headings, lists and paragraphs no longer run into the text before them, `<div>`-like blocks are separated, `<br>` is a hard break; pre-wrap text keeps its lines. This applies to every page extracted from HTML
   - the check URL returns 5,289 chars: the title as H1, the description line by line, job facts, all 8 skills, activity and client as headings and lists, no promo; two more jobs (hourly, fixed price) give the same structure
 
-- [ ] SIT-028 Return clean valid Markdown for Reddit post pages		#extraction
+- [x] SIT-028 Return clean valid Markdown for Reddit post pages		#extraction
   Reddit post pages (`reddit.com/r/<sub>/comments/<id>/<slug>/`) return only the post and its comments as clean valid Markdown.
 
   DoD: `snitchmd <url>` on these pages returns only the main content as valid Markdown. Check on:
   - `https://www.reddit.com/r/DigitalMarketing/comments/1qzyxik/breaking_down_tool_for_tiktok/`
+
+  **Implemented:**
+  - the Reddit post rule also drops the promoted post, the vote and share bars, the archive banner, the comment sort control, the hidden "Comments Section" heading, the moderator teaser and `•` separators
+  - the Markdown converter collapses source whitespace as HTML shows it, so headings and link text stay on one line and indentation no longer makes code blocks; spaces at the edges of emphasis and links move outside the markers; links without text (avatars with images off, comment timestamps that the extractor removes) are left out; a text line of dashes is escaped instead of becoming a rule. This applies to every page extracted from HTML
+  - the check URL returns 2,343 chars: the title as H1, flair, the post, and each comment's author followed by its text; the LGOLED post from SIT-025 returns 23 comments with authors, the feed rule still loads more than 10 posts
+  - not covered: `final_url` in `--json` keeps Reddit's JS-challenge query; replies are flat, without timestamps; lazily loaded comments are missing
 
 - [ ] SIT-029 Return clean valid Markdown for Shopify App Store listings		#extraction
   Shopify App Store app pages (`apps.shopify.com/<app>`) return only the app listing as clean valid Markdown.

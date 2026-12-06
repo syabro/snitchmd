@@ -4,7 +4,17 @@
     {
       "host": "reddit.com",
       "path": "/r/*/comments/",
-      "remove": ["a[href^=\"https://alb.reddit.com/\"]"]
+      "remove": [
+        "a[href^=\"https://alb.reddit.com/\"]",
+        "shreddit-comments-page-ad",
+        "rpl-action-bar",
+        "[slot=\"post-archived-banner\"]",
+        "shreddit-comments-sort-dropdown",
+        "section[aria-label=\"Comments\"] > h1",
+        "shreddit-comment-action-row",
+        "shreddit-mod-comment > faceplate-tracker",
+        "span[aria-hidden=\"true\"]"
+      ]
     },
     {
       "host": "reddit.com",

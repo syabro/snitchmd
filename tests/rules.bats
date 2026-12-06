@@ -30,9 +30,21 @@ fetch_with_rules() {
 @test "reddit post returns comments and drops ad links" {
   fetch_with_rules "https://www.reddit.com/r/LGOLED/comments/1wv889y/lg_c2_webos_26_root_glasshouse_installation/"
   [[ "$output" == *"I managed to root my C2 today"* ]]
-  comments="$({ grep -o '/comments/1wv889y/comment/[^ )]*' <<<"$output" || true; } | sort -u | wc -l)"
-  [ "$comments" -ge 15 ]
+  [[ "$output" == *"What’s the benefit besides removing ads on YouTube?"* ]]
+  [[ "$output" == *"Don't do it if you are 5. You'll brick the TV."* ]]
+  [[ "$output" == *"Worked on my C5, version 43.12.73."* ]]
+  [[ "$output" == *"Root it and block all OTA updates."* ]]
   [[ "$output" != *"alb.reddit.com"* ]]
+}
+
+@test "reddit post returns only the post and comments as clean Markdown" {
+  fetch_with_rules "https://www.reddit.com/r/DigitalMarketing/comments/1qzyxik/breaking_down_tool_for_tiktok/"
+  [[ "$output" == $'# Breaking Down Tool for TikTok\n\n'* ]]
+  [[ "$output" == *$'\n\nI discovered that manually searching for influencers'* ]]
+  [[ "$output" == *$'[ZebWang](https://www.reddit.com/user/ZebWang/)\n\nOP\n\nDoes anyone have any additional thoughts'* ]]
+  for chrome in "Sort by" "Open comment sort options" "Comments Section" "0:00" "Read More" "Vote" "•" "[](" "[ "; do
+    [[ "$output" != *"$chrome"* ]]
+  done
 }
 
 @test "x profile returns bio, pinned post, and recent posts" {

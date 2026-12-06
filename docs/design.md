@@ -28,7 +28,8 @@ higher.
    content and a quality score (0–1). Text that CSS shows with its line breaks (`white-space:
    pre-wrap` and similar) reaches it with `<br>`. A patched copy of quick_html2md
    (`src/rust/html2md` in the Lightpanda tree) turns that content into Markdown: blocks start on
-   their own line, `<br>` is a hard break.
+   their own line, `<br>` is a hard break, other whitespace collapses as HTML shows it, and links
+   without text are left out.
 5. **Wrapper (`src/snitchmd.zig`):** handles the result cache, stderr summary, `--json`, and exit
    codes. Results with quality < 0.5 are not cached.
 
