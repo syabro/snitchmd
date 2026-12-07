@@ -173,6 +173,12 @@ fetch_with_rules() {
   done
 }
 
+@test "shopify community reply permalink returns the reply it names" {
+  fetch_with_rules "https://community.shopify.com/t/best-app-for-bulk-uploading-resizing-images/54918/2"
+  [[ "$(grep -m1 '^\*\*Author:\*\*' <<<"$output")" == *"[@JoesIdeas]"* ]]
+  [[ "$output" == *"I’ve used [Photo Resize app]"* ]]
+}
+
 @test "g2 documentation article returns the article as clean Markdown" {
   fetch_with_rules "https://documentation.g2.com/docs/buyer-intent-data-reference"
   [[ "$stderr" == *"quality=null"* ]]

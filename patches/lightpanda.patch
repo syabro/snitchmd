@@ -2571,7 +2571,7 @@ index 2a4adbecdc42f0abd32620d723e08c452ec3a939..4a10f1c2bbc6618212fd29121c988b34
  
          /// Turns a snake_case string to kebab-case in comptime.
 diff --git a/src/help.zon b/src/help.zon
-index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa3da524d7 100644
+index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c707d8edd 100644
 --- a/src/help.zon
 +++ b/src/help.zon
 @@ -1,19 +1,37 @@
@@ -2616,7 +2616,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      ,
      .serve =
      \\usage: {0s} serve [OPTIONS] [COMMON_OPTIONS]
-@@ -101,16 +119,22 @@
+@@ -101,16 +119,27 @@
      \\          Defaults to no cookie saving.
      \\  --dump <DUMP>
      \\          Dumps the document to stdout.
@@ -2625,17 +2625,25 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\          Allowed values:
      \\              html               Serialized HTML of the DOM.
 -    \\              markdown           Converts content to Markdown. Asks
--    \\                                 the server for markdown first; when
 +    \\              markdown           Converts content to Markdown. Keeps
 +    \\                                 the main content only, extracted by
 +    \\                                 rs-trafilatura from the rendered DOM.
-+    \\                                 Asks the server for markdown first; when
-     \\                                 it sends some, that is dumped as-is
-     \\                                 (logged as "markdown served"). Not
-     \\                                 with --dump-selector, --wait-selector,
++    \\                                 Under a site rule with a Markdown field
++    \\                                 (removeSections, removeRanges, unwrap,
++    \\                                 plainMarkdown) and no DOM field, asks
+     \\                                 the server for markdown first; when
+-    \\                                 it sends some, that is dumped as-is
+-    \\                                 (logged as "markdown served"). Not
+-    \\                                 with --dump-selector, --wait-selector,
 -    \\                                 --wait-script or --inject-script,
+-    \\                                 which need the DOM.
++    \\                                 it sends some,
++    \\                                 that is dumped as-is (logged as
++    \\                                 "markdown served"). Not with
++    \\                                 --dump-selector, --wait-selector,
 +    \\                                 --wait-script, --script or --inject-script,
-     \\                                 which need the DOM.
++    \\                                 which need the DOM. Otherwise the page
++    \\                                 is requested with Safari's Accept.
 +    \\                                 Exits 2 when the page has no main
 +    \\                                 content.
 +    \\              markdown_full      Whole page as Markdown, Lightpanda's
@@ -2643,7 +2651,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\              pdf                Text-only rendering of the page as a
      \\                                 PDF file (base64 with --json).
      \\              png                Text-only rendering of the page as a
-@@ -131,6 +155,16 @@
+@@ -131,6 +160,16 @@
      \\          The dump is still written. Navigation and wait failures exit
      \\          with code 1 regardless of this flag.
      \\          Defaults to false.
@@ -2660,7 +2668,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\  --inject-script <EXPR>
      \\          JavaScript to execute as the document's <head> is parsed, before any
      \\          other scripts in the page run. Can be passed multiple times; scripts
-@@ -146,6 +180,9 @@
+@@ -146,6 +185,9 @@
      \\          "error" field: null, or the name of the navigation, wait or
      \\          dump failure for that URL. One failed URL does not stop the
      \\          others; the process exits 1 if any URL failed.
@@ -2670,7 +2678,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\  --markdown-alternate
      \\          With --dump markdown, when a page links a markdown version of
      \\          itself (<link rel="alternate" type="text/markdown">), dump that
-@@ -156,10 +193,22 @@
+@@ -156,10 +198,22 @@
      \\          .md files that way). The alternate's URL is logged; with
      \\          --json, "url" is where the markdown came from. The alternate
      \\          loads within what is left of --wait-ms. Defaults to false.
@@ -2693,7 +2701,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\  --strip-mode <STRIP>
      \\          Tag group to remove from dump. Can be passed multiple times.
      \\          Defaults to stripping nothing.
-@@ -183,7 +232,7 @@
+@@ -183,7 +237,7 @@
      \\          Defaults to no terminate.
      \\  --wait-ms <INT>
      \\          Wait time in milliseconds. Supersedes all other --wait parameters.
@@ -2702,7 +2710,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\  --wait-script <EXPR>
      \\          Wait for a JavaScript expression to return truthy. Checked after
      \\          --wait-until condition is met.
-@@ -209,10 +258,8 @@
+@@ -209,10 +263,8 @@
      \\                                started, ignoring intervals, long timeouts,
      \\                                idle callbacks and WebSocket traffic.
      \\                                Resolves at load when load started nothing.
@@ -2715,7 +2723,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\  --with-base
      \\          Add a <base> tag in dump.
      \\          Defaults to false.
-@@ -437,9 +484,20 @@
+@@ -437,9 +489,20 @@
      \\
      \\options:
      \\  --check
@@ -2739,7 +2747,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      ,
      .completion =
      \\usage: {0s} completion <bash | fish | zsh>
-@@ -629,7 +687,7 @@
+@@ -629,7 +692,7 @@
      \\          Allowed values: "pretty", "logfmt".
      \\  --log-level <LEVEL>
      \\          The log level.
@@ -2748,7 +2756,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\          Allowed values: "debug", "info", "warn", "error", "fatal".
      \\  --obey-robots
      \\          Fetches and obeys robots.txt of the target page.
-@@ -649,9 +707,9 @@
+@@ -649,9 +712,9 @@
      \\          Time zone used by Date and Intl, e.g. Europe/Paris or UTC.
      \\          Defaults to the host time zone.
      \\  --user-agent <STRING>
@@ -2762,7 +2770,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..5701d7a16142eeda695acf464400e1aa
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5f36c8b30 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c45c0222c0 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -2792,7 +2800,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
      dump: dump.Opts,
      dump_mode: ?Config.DumpFormat = null,
      /// Dump only the first match instead of the document.
-@@ -178,10 +184,62 @@ pub const FetchOpts = struct {
+@@ -178,10 +184,69 @@ pub const FetchOpts = struct {
      /// Dump a page's `<link rel="alternate" type="text/markdown">` instead of
      /// converting the page, when that link loads as markdown.
      markdown_alternate: bool = false,
@@ -2814,8 +2822,8 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
 +    remove: []const [:0]const u8 = &.{},
 +    stylesheets: bool = false,
 +    page_type: ?trafilatura.PageType = null,
-+    /// These act on Markdown the server sent, so `any` leaves them out: they
-+    /// must not turn the request for Markdown off.
++    /// Markdown fields act on Markdown the server sent and need no DOM, so
++    /// `any` leaves them out. A rule with any of them is a Markdown rule.
 +    remove_sections: []const []const u8 = &.{},
 +    remove_ranges: []const site_rules.BlockRange = &.{},
 +    unwrap: []const site_rules.Wrapper = &.{},
@@ -2824,6 +2832,13 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
 +    fn any(self: RuleOpts) bool {
 +        return self.wait_for != null or self.content != null or self.remove.len > 0 or
 +            self.stylesheets or self.page_type != null;
++    }
++
++    /// Whether the rule has a Markdown field. Only such a rule can ask for
++    /// Markdown (see `acceptsMarkdown`).
++    fn isMarkdownRule(self: RuleOpts) bool {
++        return self.remove_sections.len > 0 or self.remove_ranges.len > 0 or
++            self.unwrap.len > 0 or self.plain_markdown;
 +    }
 +};
 +
@@ -2855,12 +2870,28 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
  fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
      return .{
          .reason = .address_bar,
-@@ -196,7 +254,13 @@ fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
+@@ -190,13 +255,24 @@ fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
+     };
+ }
+ 
+-/// A markdown dump asks the server for markdown first, HTML second. A server
+-/// that honors it sends a text/markdown document, which is dumped as-is. Not
+-/// when an option needs the page's DOM, which a markdown response has none of.
++/// A Markdown dump under a Markdown rule asks the server for Markdown first,
++/// HTML second. A server that honors it sends a text/markdown document, which
++/// is dumped as-is.
  fn acceptsMarkdown(opts: FetchOpts) bool {
-     return opts.dump_mode == .markdown and opts.selector == null and
-         opts.wait_selector == null and opts.wait_script == null and
+-    return opts.dump_mode == .markdown and opts.selector == null and
+-        opts.wait_selector == null and opts.wait_script == null and
 -        opts.inject_script.items.len == 0;
-+        opts.script == null and opts.inject_script.items.len == 0 and !opts.rule.any();
++    // Other page requests keep Safari's `Accept`: fiverr.com (PerimeterX)
++    // answers 403 to the Markdown one.
++    if (opts.dump_mode != .markdown or !opts.rule.isMarkdownRule()) return false;
++
++    // These options need the page's DOM, which a Markdown response has none of.
++    return opts.selector == null and opts.wait_selector == null and
++        opts.wait_script == null and opts.script == null and
++        opts.inject_script.items.len == 0 and !opts.rule.any();
 +}
 +
 +/// snitchmd: a matching rule's `plainMarkdown` counts only when Markdown was
@@ -2870,7 +2901,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
  }
  
  const markdown_accept = "Accept: text/markdown,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7";
-@@ -244,6 +308,7 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -244,6 +320,7 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
  
      // Stash scripts user want to inject.
      session.inject_scripts = opts.inject_script.items;
@@ -2878,7 +2909,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
  
      // One page per url. `PageHandle.frame()` always re-resolves the live frame,
      // so the handles stay valid across navigate / wait. The Runner's wait paths
-@@ -306,6 +371,16 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -306,6 +383,16 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
  
      if (resolveWaitUntil(opts)) |wu| {
          try runner.waitForAll(opts.wait_ms, .{ .until = wu });
@@ -2895,7 +2926,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
      }
  
      // One slot per page; the first failure sticks.
-@@ -340,6 +415,26 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -340,6 +427,26 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
          }
      }
  
@@ -2922,7 +2953,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
      var http_error = false;
      for (pages.items, errors) |page, *err| {
          const frame = page.frame() orelse {
-@@ -351,7 +446,7 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -351,7 +458,7 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
          if (err.* == null) {
              err.* = frame._last_navigate_error;
          }
@@ -2931,7 +2962,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
              log.info(.app, "markdown served", .{ .url = frame.url });
          }
          if (err.* == null) {
-@@ -409,6 +504,35 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -409,6 +516,35 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
  /// same cookies, robots and proxy) and swaps it in for the page when it loads
  /// as markdown, marking it in `followed`. Otherwise the page is kept and
  /// converted as usual.
@@ -2967,7 +2998,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
  fn followMarkdownAlternates(session: *Session, pages: []Session.PageHandle, errors: []const ?anyerror, timeout_ms: u32, followed: []bool) !void {
      const arena = session.arena.allocator();
      const alternates = try arena.alloc(?Session.PageHandle, pages.len);
-@@ -521,7 +645,7 @@ const Binary = union(enum) {
+@@ -521,7 +657,7 @@ const Binary = union(enum) {
  };
  
  fn prepareBinary(arena: std.mem.Allocator, frame: *Frame, opts: FetchOpts) !Binary {
@@ -2976,7 +3007,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
      return switch (opts.dump_mode.?) {
          .png => .{ .png = try screenshot.preparePng(arena, state, pngOpts(frame), frame) },
          .pdf => .{ .pdf = try pdf.prepare(arena, state, .{}, frame) },
-@@ -533,11 +657,63 @@ fn pngOpts(frame: *Frame) screenshot.Opts {
+@@ -533,11 +669,63 @@ fn pngOpts(frame: *Frame) screenshot.Opts {
      return .fromViewport(frame.page.getViewport(), true);
  }
  
@@ -3044,7 +3075,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
  }
  
  fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Frame, alternate: bool, writer: *std.Io.Writer) !void {
-@@ -546,10 +722,19 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
+@@ -546,10 +734,19 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
      }
      var arena: std.heap.ArenaAllocator = .init(app.allocator);
      defer arena.deinit();
@@ -3066,7 +3097,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
          .png => {
              _ = try screenshot.png(arena.allocator(), state, pngOpts(frame), writer, frame);
          },
-@@ -585,6 +770,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
+@@ -585,6 +782,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
  
  // Writes a single page's result object. Framing (the enclosing array and any
  // separators / trailing newline) is the caller's responsibility.
@@ -3089,7 +3120,35 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
  fn writeJsonEnvelope(writer: *std.Io.Writer, frame: ?*Frame, dump_mode: ?Config.DumpFormat, content: anytype, err: ?anyerror) !void {
      const meta: ?Frame.HttpMetadata = if (frame) |f| f.httpMetadata() else null;
      try std.json.Stringify.value(.{
-@@ -854,7 +1055,8 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -835,16 +1048,24 @@ test "fetch: followMarkdownAlternates swaps in a page's markdown alternate" {
+     try testing.expectString(@embedFile("browser/tests/markdown_source.txt"), aw.written());
+ }
+ 
+-test "fetch: a markdown dump asks the server for markdown" {
++/// A rule with a Markdown field that cuts nothing.
++const test_markdown_rule: RuleOpts = .{ .remove_sections = &.{"## Absent"} };
++
++test "fetch: under a Markdown rule a Markdown dump asks for Markdown unless an option needs the DOM" {
+     const session = testing.test_session;
+     defer session.closeAllPages();
+ 
+     const url = "http://127.0.0.1:9582/markdown-negotiated";
++    const asked_opts: FetchOpts = .{ .dump = .{}, .dump_mode = .markdown, .rule = test_markdown_rule };
+     const asked = try session.createPage();
+-    try asked.navigate(url, navigateOpts(.{ .dump = .{}, .dump_mode = .markdown }));
++    try asked.navigate(url, navigateOpts(asked_opts));
++
+     // A markdown response has no DOM for the selector to match.
++    var selector_opts = asked_opts;
++    selector_opts.selector = "h1";
+     const not_asked = try session.createPage();
+-    try not_asked.navigate(url, navigateOpts(.{ .dump = .{}, .dump_mode = .markdown, .selector = "h1" }));
++    try not_asked.navigate(url, navigateOpts(selector_opts));
++
+     var runner = session.runner(.{});
+     try runner.waitForAll(2000, .{ .until = .load });
+ 
+@@ -854,12 +1075,1301 @@ test "fetch: a markdown dump asks the server for markdown" {
  
      aw.clearRetainingCapacity();
      try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, not_asked.frame().?, false, &aw.writer);
@@ -3099,10 +3158,43 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
  
      // Injected scripts run against the DOM too.
      var scripts: std.ArrayList([]const u8) = .empty;
-@@ -862,6 +1064,1262 @@ test "fetch: a markdown dump asks the server for markdown" {
-     try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
- }
- 
+     try scripts.append(testing.arena_allocator, "1");
+-    try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .inject_script = scripts }));
++    var script_opts = asked_opts;
++    script_opts.inject_script = scripts;
++    try testing.expect(!acceptsMarkdown(script_opts));
++}
++
++test "fetch: the page request carries Safari's Accept unless a Markdown rule asks for Markdown" {
++    const session = testing.test_session;
++    defer session.closeAllPages();
++
++    const url = "http://127.0.0.1:9582/echo_headers";
++    const ruleless_opts: FetchOpts = .{ .dump = .{}, .dump_mode = .markdown };
++    const ruleless = try session.createPage();
++    try ruleless.navigate(url, navigateOpts(ruleless_opts));
++
++    var ruled_opts = ruleless_opts;
++    ruled_opts.rule = test_markdown_rule;
++    const ruled = try session.createPage();
++    try ruled.navigate(url, navigateOpts(ruled_opts));
++
++    var runner = session.runner(.{});
++    try runner.waitForAll(2000, .{ .until = .load });
++
++    try testing.expectString("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", Config.HttpHeaders.navigation_accept);
++    const safari_line = "Accept: " ++ Config.HttpHeaders.navigation_accept ++ "\n";
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .html, .{ .dump = .{} }, ruleless.frame().?, false, &aw.writer);
++    try testing.expect(std.mem.indexOf(u8, aw.written(), safari_line) != null);
++
++    // markdown_accept already carries the "Accept: " name.
++    const markdown_line = markdown_accept ++ "\n";
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .html, .{ .dump = .{} }, ruled.frame().?, false, &aw.writer);
++    try testing.expect(std.mem.indexOf(u8, aw.written(), markdown_line) != null);
++}
++
 +test "fetch: the shipped apify rule cuts platform sections from served Markdown only" {
 +    const bytes = std.Io.Dir.cwd().readFileAlloc(io, "../../rules.json", testing.arena_allocator, .limited(1 << 20)) catch |err| switch (err) {
 +        error.FileNotFound => return error.SkipZigTest,
@@ -4357,11 +4449,9 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..538543d88cf85bed8c812d8e0c82e0b5
 +    try testing.expectEqual(Config.LoadResources{ .image = true }, withRuleResources(.{ .image = true }, rule));
 +    try testing.expectEqual(Config.LoadResources{ .none = true }, withRuleResources(.{ .none = true }, rule));
 +    try testing.expectEqual(Config.LoadResources{}, withRuleResources(.{}, .{}));
-+}
-+
+ }
+ 
  test "fetch: followMarkdownAlternates keeps a page that failed" {
-     const session = testing.test_session;
-     defer session.closeAllPages();
 diff --git a/src/main.zig b/src/main.zig
 index 68a3ba101ec9cc7d82523636dce6dd05ef9cd8da..c93858947e8e4aa86f12fa5eeae1f5ed3b80b071 100644
 --- a/src/main.zig
@@ -9289,7 +9379,7 @@ index 0000000000000000000000000000000000000000..f146d0a24cff830a1385f352c229f423
 +}
 diff --git a/src/site_rules.zig b/src/site_rules.zig
 new file mode 100644
-index 0000000000000000000000000000000000000000..8b0dfa99226ecdcec5e768e99a20452a8512fbd8
+index 0000000000000000000000000000000000000000..55dd1d0c9e406c6224a4e70e8e7fd17b853f2a19
 --- /dev/null
 +++ b/src/site_rules.zig
 @@ -0,0 +1,642 @@
@@ -9345,17 +9435,17 @@ index 0000000000000000000000000000000000000000..8b0dfa99226ecdcec5e768e99a20452a
 +    /// rs-trafilatura's extraction profile, instead of its classifier's guess.
 +    pageType: ?trafilatura.PageType = null,
 +    /// ATX heading lines (`## Title`) whose sections are cut from Markdown the
-+    /// server sent itself. It does not need the DOM, so unlike the fields
-+    /// above it keeps the request for Markdown.
++    /// server sent itself. It does not need the DOM and makes the rule a
++    /// Markdown rule: without DOM fields the page request asks for Markdown.
 +    removeSections: []const []const u8 = &.{},
-+    /// Template blocks cut from Markdown the server sent, also keeping the
-+    /// request for Markdown: one run of blocks before the content starts, and
-+    /// wrappers around each part of it.
++    /// Template blocks cut from Markdown the server sent: one run of blocks
++    /// before the content starts, and wrappers around each part of it. Also
++    /// Markdown fields.
 +    removeRanges: []const BlockRange = &.{},
 +    unwrap: []const Wrapper = &.{},
 +    /// A `text/plain` answer to the request for Markdown is taken as Markdown
 +    /// the server sent: some servers label the Markdown they negotiate that way.
-+    /// Keeps the request for Markdown too.
++    /// Also a Markdown field.
 +    plainMarkdown: bool = false,
 +    /// The path must have exactly the pattern's segments, not just start with them.
 +    exactPath: bool = false,
@@ -9851,15 +9941,15 @@ index 0000000000000000000000000000000000000000..8b0dfa99226ecdcec5e768e99a20452a
 +    try testing.expectEqual(0, actor.remove.len);
 +    try testing.expectEqual(null, match(rules, "https://apify.com/foxlabs/company-enrichment/api"));
 +
-+    // Shopify Community: threads cut the Discourse template from its own
-+    // Markdown; single-post URLs stay as sent; the App Store keeps its rule.
++    // Shopify Community: threads and reply permalinks cut the Discourse
++    // template from its own Markdown; the App Store keeps its rule.
 +    const thread = match(rules, "https://community.shopify.com/t/image-alt-text-bulk-editing/416660").?;
 +    try testing.expectEqual(1, thread.removeRanges.len);
 +    try testing.expectEqual(1, thread.unwrap.len);
 +    try testing.expectEqual(0, thread.removeSections.len);
 +    try testing.expectEqual(null, thread.content);
 +    try testing.expectEqual(0, thread.remove.len);
-+    try testing.expectEqual(null, match(rules, "https://community.shopify.com/t/image-alt-text-bulk-editing/416660/4"));
++    try testing.expectEqual(thread, match(rules, "https://community.shopify.com/t/image-alt-text-bulk-editing/416660/4").?);
 +    const app = match(rules, "https://apps.shopify.com/judgeme").?;
 +    try testing.expectEqual(0, app.removeRanges.len + app.unwrap.len);
 +    try testing.expect(app.remove.len > 0);
