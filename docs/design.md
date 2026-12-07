@@ -96,10 +96,15 @@ remains available under `--dump markdown_full`.
 
 `snitchmd URL` waits for the load event and the requests and short timers started by page-load
 work. Background polling and WebSockets can continue after fetch returns. When the page is a bot
-challenge (Cloudflare, AWS WAF, or Vercel by their headers, or any 403 or 429), fetch keeps waiting
-until the challenge's JS navigates to the real page, then waits for that page. With `--script` or
+challenge (Cloudflare, AWS WAF, or Vercel by their headers, Anubis by the `anubis_version` and
+`anubis_challenge` elements in its page, or any 403 or 429), fetch keeps waiting until the
+challenge's JS navigates to the real page, then waits for that page. With `--script` or
 `--script-file`, fetch defaults to `done` so asynchronous work started by the script can finish.
 `--wait-until` selects the wait condition explicitly. `--wait-ms` sets the time limit.
+
+Anubis answers 200 and runs its proof of work in a Web Worker. Without `--load-resources`, an
+Anubis page loads its dedicated workers (`new Worker`). An explicit `--load-resources` without
+`worker` keeps them off. If the challenge remains after `--wait-ms`, fetch exits 1.
 
 ### Site rules as data, not code
 
@@ -208,8 +213,8 @@ Bloomberg (PerimeterX) blocked intermittently regardless of client.
 
 ### Lightpanda capabilities and behavior
 
-- `fetch --json` reports `bot_challenge` (`cloudflare`, `aws_waf`, `vercel`) and `page_status`
-  (JS errors, skipped resources, missing APIs).
+- `fetch --json` reports `bot_challenge` (`cloudflare`, `aws_waf`, `vercel`, `anubis`) and
+  `page_status` (JS errors, skipped resources, missing APIs).
 - `snitchmd URL` with the default Markdown output requests Markdown
   (`Accept: text/markdown,text/html;q=0.9,…`) only under a matching Markdown rule (see the rule
   fields above) and when nothing needs the page's DOM: no `--script`, `--dump-selector`,
@@ -337,7 +342,7 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   - Markdown-serving pages without a Markdown rule (cloudflare.com, other Discourse forums, apify
     and shopify.dev pages outside the rules) now go through HTML extraction.
 
-- [ ] DSG-040 Pass Anubis challenges		#challenge
+- [ ] DSG-040 Pass Anubis challenges		#challenge #user-required
   Pages behind Anubis (lore.kernel.org, sourceware.org, trac.ffmpeg.org) come back with their content.
 
   Anubis answers 200 with a proof-of-work page. Two things stop snitchmd. The work runs in a Web
@@ -352,6 +357,17 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
     page content with no extra options
   - an Anubis page that does not pass within `--wait-ms` exits 1 as a bot challenge
   - `docs/design.md` lists Anubis among the challenges fetch waits out
+
+  **trac.ffmpeg.org and sourceware.org pass.**
+  Both return their pages with the default options.
+
+  **lore.kernel.org still fails.**
+  fetch exits 1 after 30 s. Its Anubis uses the `hashx` algorithm, which posts a
+  `WebAssembly.Module` to the worker. Lightpanda's structured clone does not carry a
+  `WebAssembly.Module`, so it never reaches the worker. Passing the module needs a
+  `GetWasmModuleTransferId`/`GetWasmModuleFromId` delegate in the V8 C binding (zig-v8 package)
+  and in Lightpanda's clone code. Open question for the owner. Is that engine change part of this
+  task or a task of its own?
 
 - [ ] DSG-041 Keep the listing on catalog and search pages		#extraction
   Catalog, search-result and home pages come back with their items.
