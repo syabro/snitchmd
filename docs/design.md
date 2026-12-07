@@ -119,7 +119,9 @@ the next heading of the same or a higher level. Entries are taken in order, each
 top-level heading after the previous entry's match; headings inside code, HTML blocks, lists and
 quotes do not count (the text is parsed with pulldown-cmark). The kept text is cut from the source,
 not rewritten, so a page with no matching heading comes out byte for byte as sent. Unlike the
-other fields it needs no DOM and keeps the request for Markdown; on an HTML answer it does nothing.
+other fields it needs no DOM; on an HTML answer it does nothing. `removeSections`, `removeRanges`,
+`unwrap` and `plainMarkdown` are the Markdown fields. A rule with any of them is a Markdown rule.
+A Markdown rule without DOM fields makes snitchmd request Markdown.
 `removeRanges` and `unwrap` cut template blocks from such Markdown the same way, comparing source
 lines of top-level blocks (blocks inside lists, quotes, code or a longer HTML block never match).
 A `removeRanges` entry `{from, to}` cuts once, from the first block whose first line starts with
@@ -149,11 +151,23 @@ know; a rule left with no known field changes nothing for them.
 
 ## Findings
 
-### Fingerprint gaps left
+### Fingerprint vs Safari
 
-TLS (JA3, JA4, peetprint) and HTTP/2 (akamai) match Safari 27 exactly (tls.peet.ws). Headers still
-differ from real Safari: snitchmd sends `sec-fetch-user: ?1`, does not send `priority`, and orders
-`accept-encoding` differently. No site in the tests was seen to block on these.
+TLS (JA3, JA4, peetprint) and HTTP/2 (akamai) match Safari 27 exactly (tls.peet.ws). A page load
+sends Safari's `accept-encoding`, `priority` and no `sec-fetch-user`. The one deviation is the
+Markdown `accept`, see Lightpanda capabilities and behavior.
+
+### Markdown-serving pages without a Markdown rule
+
+Pages tested on 2026-12-07 answered HTML to Safari's `Accept` and went through HTML extraction:
+
+- cloudflare.com pages
+- apify.com Actor sub-pages (`/api`, `/input-schema`)
+- shopify.dev outside `/docs/api/`
+- a meta.discourse.org thread, which kept one of its three posts
+
+The community.shopify.com rule covers threads (`/t/<slug>/<id>`) and reply permalinks
+(`/t/<slug>/<id>/<n>`), so a permalink returns the reply it names.
 
 ### Reddit
 
@@ -196,12 +210,17 @@ Bloomberg (PerimeterX) blocked intermittently regardless of client.
 
 - `fetch --json` reports `bot_challenge` (`cloudflare`, `aws_waf`, `vercel`) and `page_status`
   (JS errors, skipped resources, missing APIs).
-- In its default mode (extracting Markdown without scripts, selectors, injected code, or a matching
-  site rule other than one with only `removeSections`, `removeRanges`, `unwrap` and `plainMarkdown`), `snitchmd URL` requests Markdown directly
-  (`Accept: text/markdown`). If the server returns Markdown (such as cloudflare.com), snitchmd
-  passes it through as is, minus the sections and blocks a matching rule's `removeSections`,
-  `removeRanges` and `unwrap` name. A `text/plain` answer counts as Markdown only with a matching
-  rule's `plainMarkdown`.
+- `snitchmd URL` with the default Markdown output requests Markdown
+  (`Accept: text/markdown,text/html;q=0.9,…`) only under a matching Markdown rule (see the rule
+  fields above) and when nothing needs the page's DOM: no `--script`, `--dump-selector`,
+  `--wait-selector`, `--wait-script`, injected code, or DOM rule field. Rules apply only to a
+  single URL without `--markdown-alternate`.
+- Every other page request sends Safari's
+  `Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8`. PerimeterX
+  (fiverr.com) answers 403 to the Markdown `Accept`.
+- When the server returns Markdown, asked for or not, snitchmd passes it through as is, minus the
+  sections and blocks the rule's `removeSections`, `removeRanges` and `unwrap` name. A
+  `text/plain` answer counts as Markdown only with the rule's `plainMarkdown`.
 - No `window.chrome`, plugins, WebGL, service workers, `navigator.getBattery`, `getUserMedia`.
 
 ## Alternatives
@@ -289,7 +308,7 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   GitHub's Markdown matched byte for byte. Wikipedia differed only in eight footnote link labels.
   The challenge-site acceptance check is still open.
 
-- [ ] DSG-039 Send Safari's `Accept` on the page request		#fingerprint !high
+- [x] DSG-039 Send Safari's `Accept` on the page request		#fingerprint !high
   Sites that reject a non-browser `Accept` (fiverr.com) answer `snitchmd URL` with the page.
 
   In its default mode `snitchmd URL` asks for Markdown with
@@ -306,6 +325,17 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   - the page request to a site without a Markdown rule carries Safari's `Accept`
   - `just test-rules` passes
   - `docs/design.md` describes when Markdown is requested
+
+  **Implemented:**
+  - `snitchmd URL` asks for Markdown only under a matching rule with a Markdown field
+    (`removeSections`, `removeRanges`, `unwrap`, `plainMarkdown`). Every other page request sends
+    Safari's `Accept`.
+  - The fiverr.com search page returns its results instead of 403.
+  - Pages previously under the apify, community.shopify.com, G2 documentation and shopify.dev
+    rules come out byte for byte as before. The community.shopify.com rule now also covers reply permalinks
+    (`/t/<slug>/<id>/<n>`), so they stay on served Markdown and return the reply they name.
+  - Markdown-serving pages without a Markdown rule (cloudflare.com, other Discourse forums, apify
+    and shopify.dev pages outside the rules) now go through HTML extraction.
 
 - [ ] DSG-040 Pass Anubis challenges		#challenge
   Pages behind Anubis (lore.kernel.org, sourceware.org, trac.ffmpeg.org) come back with their content.
