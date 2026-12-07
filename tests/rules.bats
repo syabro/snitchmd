@@ -179,6 +179,16 @@ fetch_with_rules() {
   [[ "$output" == *"I’ve used [Photo Resize app]"* ]]
 }
 
+@test "meta.discourse.org thread returns every post of the page" {
+  fetch_with_rules "https://meta.discourse.org/t/understanding-discourse-for-new-users/96331"
+  [[ "$output" == $'# Understanding Discourse for new users\n\n**Author:** [@Discourse](https://meta.discourse.org/u/Discourse)\\\n'* ]]
+  authors="$(grep -c '^\*\*Author:\*\* \[@[^]]*\](https://meta.discourse.org/u/[^)]*)\\$' <<<"$output" || true)"
+  [ "$authors" -ge 3 ]
+  for chrome in "<div" "</div>" "**URL:**" "**Posts on this page:**" "/user_avatar/"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
+}
+
 @test "g2 documentation article returns the article as clean Markdown" {
   fetch_with_rules "https://documentation.g2.com/docs/buyer-intent-data-reference"
   [[ "$stderr" == *"quality=null"* ]]
@@ -218,6 +228,15 @@ fetch_with_rules() {
   [ "$queries" -ge 5 ]
   frontmatter="$(grep -cE '^(title|description|api_version|source_url):' <<<"$output" || true)"
   [ "$frontmatter" -eq 0 ]
+}
+
+@test "cloudflare developer docs page returns its served Markdown from the H1" {
+  fetch_with_rules "https://developers.cloudflare.com/workers/"
+  [[ "$stderr" == *"quality=null"* ]]
+  [[ "$output" == $'# Cloudflare Workers\n\nA serverless platform'* ]]
+  for chrome in "title: " "Skip to content" "llms.txt"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
 }
 
 @test "x profile returns bio, pinned post, and recent posts" {

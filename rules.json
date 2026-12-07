@@ -207,6 +207,16 @@
       ]
     },
     {
+      "host": "meta.discourse.org",
+      "path": "/t/*/*/",
+      "removeRanges": [
+        { "from": "**URL:** ", "to": "<div class=\"post-metadata\">" }
+      ],
+      "unwrap": [
+        { "open": "<div class=\"post-metadata\">", "close": "</div>", "removeImages": true }
+      ]
+    },
+    {
       "host": "documentation.g2.com",
       "path": "/",
       "exactPath": true,
@@ -227,6 +237,13 @@
     {
       "host": "shopify.dev",
       "path": "/docs/api/",
+      "removeRanges": [
+        { "from": "---", "to": "# " }
+      ]
+    },
+    {
+      "host": "developers.cloudflare.com",
+      "path": "/",
       "removeRanges": [
         { "from": "---", "to": "# " }
       ]

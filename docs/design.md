@@ -132,7 +132,7 @@ lines of top-level blocks (blocks inside lists, quotes, code or a longer HTML bl
 A `removeRanges` entry `{from, to}` cuts once, from the first block whose first line starts with
 `from` up to the first block starting with `to`, and only when `from` comes first: on a Discourse
 thread it takes the metadata paragraph and the generated summary above the first post. On
-documentation.g2.com and shopify.dev API reference pages the entry `{"from": "---", "to": "# "}`
+documentation.g2.com, shopify.dev API reference and developers.cloudflare.com pages the entry `{"from": "---", "to": "# "}`
 cuts from the first block starting with `---` up to the first H1: there the YAML frontmatter comes
 directly before the H1. It does not parse YAML: a `# ` line inside the frontmatter ends the cut
 early, and a page without frontmatter whose first H1 follows a `---` break loses the blocks between
@@ -166,13 +166,12 @@ Markdown `accept`, see Lightpanda capabilities and behavior.
 
 Pages tested on 2026-12-07 answered HTML to Safari's `Accept` and went through HTML extraction:
 
-- cloudflare.com pages
+- cloudflare.com pages outside developers.cloudflare.com
 - apify.com Actor sub-pages (`/api`, `/input-schema`)
 - shopify.dev outside `/docs/api/`
-- a meta.discourse.org thread, which kept one of its three posts
 
-The community.shopify.com rule covers threads (`/t/<slug>/<id>`) and reply permalinks
-(`/t/<slug>/<id>/<n>`), so a permalink returns the reply it names.
+The community.shopify.com and meta.discourse.org rules cover threads (`/t/<slug>/<id>`) and reply
+permalinks (`/t/<slug>/<id>/<n>`), so a permalink returns the reply it names.
 
 ### Reddit
 
@@ -339,8 +338,10 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   - Pages previously under the apify, community.shopify.com, G2 documentation and shopify.dev
     rules come out byte for byte as before. The community.shopify.com rule now also covers reply permalinks
     (`/t/<slug>/<id>/<n>`), so they stay on served Markdown and return the reply they name.
-  - Markdown-serving pages without a Markdown rule (cloudflare.com, other Discourse forums, apify
-    and shopify.dev pages outside the rules) now go through HTML extraction.
+  - Markdown-serving pages without a Markdown rule (cloudflare.com outside
+    developers.cloudflare.com, Discourse forums other than community.shopify.com and
+    meta.discourse.org, apify and shopify.dev pages outside the rules) now go through HTML
+    extraction.
 
 - [ ] DSG-040 Pass Anubis challenges		#challenge #user-required
   Pages behind Anubis (lore.kernel.org, sourceware.org, trac.ffmpeg.org) come back with their content.
