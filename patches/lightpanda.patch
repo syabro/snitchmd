@@ -375,6 +375,43 @@ index 2c753a6a0cff219fe12b684bf2e88b0b98c3f071..f043905584a7063ba59670f3c76bb4e3
 +    try std.testing.expectEqualStrings("snitchmd 2.0.1 is running, 2.1.0 is available: " ++ url, try std.fmt.bufPrint(&buf, "{f}", .{describe("2.0.1", "2.1.0", url)}));
 +    try std.testing.expectEqualStrings("snitchmd version unknown, latest release is 2.1.0: " ++ url, try std.fmt.bufPrint(&buf, "{f}", .{describe("dev", "2.1.0", url)}));
 +}
+diff --git a/src/browser/Frame.zig b/src/browser/Frame.zig
+index 9805c5f03caca13e090dc7c0c8424ec38f88ba12..0ef6ecbe50077e645c71de1885aafefadcd0aea0 100644
+--- a/src/browser/Frame.zig
++++ b/src/browser/Frame.zig
+@@ -2108,6 +2108,11 @@ fn frameDone(self: *Frame, body: []const u8) !void {
+                     parser.parseWithEncoding(body, self.charset);
+                 }
+             }
++
++            // Run before deferred and module scripts, because Anubis starts its
++            // worker in them and Worker.init lets a recognized page load it.
++            self.recognizeAnubis();
++
+             // Deferred and module scripts run after readiness is interactive.
+             self.documentIsInteractive();
+             // A readystatechange handler that open()s and close()s the
+@@ -2177,6 +2182,20 @@ fn frameDone(self: *Frame, body: []const u8) !void {
+     }
+ }
+ 
++/// snitchmd: Records the page as an Anubis bot challenge when it has elements
++/// with the ids anubis_version and anubis_challenge. Anubis answers 200 with
++/// no provider header, so only the page identifies it.
++fn recognizeAnubis(self: *Frame) void {
++    // A challenge recognized by its headers keeps that name.
++    if (self._bot_challenge != null) return;
++
++    const has_version = self.document.getElementById("anubis_version") != null;
++    const has_challenge = self.document.getElementById("anubis_challenge") != null;
++    if (has_version and has_challenge) {
++        self._bot_challenge = .anubis;
++    }
++}
++
+ fn frameErrorCallback(ctx: *anyopaque, err: anyerror) void {
+     var self: *Frame = @ptrCast(@alignCast(ctx));
+ 
 diff --git a/src/browser/RenderTree.zig b/src/browser/RenderTree.zig
 index 7fa000be7a6019c8941e4a2be78a2c1585f8483e..503fbfe916e5f0a85031f90b7ae9a55486c39c7d 100644
 --- a/src/browser/RenderTree.zig
@@ -423,7 +460,7 @@ index 7fa000be7a6019c8941e4a2be78a2c1585f8483e..503fbfe916e5f0a85031f90b7ae9a554
  }
  
 diff --git a/src/browser/Session.zig b/src/browser/Session.zig
-index e6e927035815d3a9e02f2f56fcc6dec0985ddbe9..64c0a5da746ba14014c4c7c9b5e96bbf4f176528 100644
+index e6e927035815d3a9e02f2f56fcc6dec0985ddbe9..a11e47c7c32a619875fb38fa36a108e142997556 100644
 --- a/src/browser/Session.zig
 +++ b/src/browser/Session.zig
 @@ -49,6 +49,20 @@ const ArenaPool = App.ArenaPool;
@@ -447,6 +484,18 @@ index e6e927035815d3a9e02f2f56fcc6dec0985ddbe9..64c0a5da746ba14014c4c7c9b5e96bbf
  browser: *Browser,
  arena: *lp.Arena,
  // Session history, one per top-level browsing context, keyed by its root
+@@ -115,6 +129,11 @@ _console_capture: bool = false,
+ // configured external resources (images, stylesheet, worker, iframe) to load
+ load_resources: Config.LoadResources,
+ 
++// snitchmd: lets a recognized Anubis page load its workers even when
++// `load_resources.worker` is off. Only fetch turns this on, and only when
++// `--load-resources` is omitted, so an explicit choice wins.
++allow_anubis_workers: bool = false,
++
+ // opt-in unstable features (--experimental-features)
+ experimental_features: Config.ExperimentalFeatures,
+ 
 diff --git a/src/browser/clutter.zig b/src/browser/clutter.zig
 index 499080de96e310c0c27791a071143f5923802b74..90a1ee21309dd9e4a007118ef1881630ba8dcba7 100644
 --- a/src/browser/clutter.zig
@@ -2270,7 +2319,7 @@ index dd817deb130782af5ad0ad85048276a52b98fcbd..5b82cf800db4c120de5f9144fa1e6792
      var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
      defer arena.deinit();
 diff --git a/src/browser/tools/definitions.zig b/src/browser/tools/definitions.zig
-index 66ee03c93f858a13ca163cd667681fb50ca4aee8..86eda558a5cd93c31b9fe7bfb8d9c10455b12406 100644
+index 66ee03c93f858a13ca163cd667681fb50ca4aee8..a657dfdde38fa7c2ff66d6921b701e270b4e0df9 100644
 --- a/src/browser/tools/definitions.zig
 +++ b/src/browser/tools/definitions.zig
 @@ -56,7 +56,7 @@ pub const Definition = struct {
@@ -2278,7 +2327,7 @@ index 66ee03c93f858a13ca163cd667681fb50ca4aee8..86eda558a5cd93c31b9fe7bfb8d9c104
      return switch (tool) {
          .goto => .{
 -            .description = "Navigate the current page to a URL. Returns the HTTP status once `waitUntil` fires (default `load`), or a timeout notice; a 4xx or 5xx means the page you got is an error page, not the content — check it before reading on; content rendered by post-load JavaScript may not be there yet (see `waitForState`). The page stays loaded for later reads and actions. To navigate and read in one call, pass `url` to `markdown`, `tree` or `html` instead; use `goto` when the next step is an action or `extract`.",
-+            .description = "Navigate the current page to a URL. Returns the HTTP status once `waitUntil` fires (default `load`), or a timeout notice; a 4xx or 5xx means the page you got is an error page, not the content — check it before reading on; content rendered by post-load JavaScript may not be there yet (see `waitForState`). A bot challenge page (Cloudflare, AWS WAF, Vercel) gets up to 30 s more to pass itself, or the rest of `timeout` when it is given. The page stays loaded for later reads and actions. To navigate and read in one call, pass `url` to `markdown`, `tree` or `html` instead; use `goto` when the next step is an action or `extract`.",
++            .description = "Navigate the current page to a URL. Returns the HTTP status once `waitUntil` fires (default `load`), or a timeout notice; a 4xx or 5xx means the page you got is an error page, not the content — check it before reading on; content rendered by post-load JavaScript may not be there yet (see `waitForState`). A bot challenge page (Cloudflare, AWS WAF, Vercel, Anubis) gets up to 30 s more to pass itself, or the rest of `timeout` when it is given. The page stays loaded for later reads and actions. To navigate and read in one call, pass `url` to `markdown`, `tree` or `html` instead; use `goto` when the next step is an action or `extract`.",
              .summary = "Open a URL and keep the page in memory",
              .input_schema = minify(
                  \\{
@@ -2508,6 +2557,23 @@ index 0000000000000000000000000000000000000000..e603565fada9dffc73cd0f067d218a0e
 +extern "c" fn trafilatura_remove_sections(md: Slice, headings: [*]const Slice, headings_len: usize) Bytes;
 +extern "c" fn trafilatura_cut_blocks(md: Slice, ranges: [*]const CRange, ranges_len: usize, wrappers: [*]const CWrapper, wrappers_len: usize) Bytes;
 +extern "c" fn trafilatura_bytes_free(bytes: Bytes) void;
+diff --git a/src/browser/webapi/Worker.zig b/src/browser/webapi/Worker.zig
+index 766d9266aeddab5c5c6a68931f61bcb8684d2582..9364bec040d9c17edb3106c97a9106123ce8fd08 100644
+--- a/src/browser/webapi/Worker.zig
++++ b/src/browser/webapi/Worker.zig
+@@ -88,7 +88,11 @@ pub fn init(url: []const u8, options: ?WorkerOptions, frame: *Frame) !*Worker {
+     self._worker_scope = dedicated_worker;
+     try frame.trackWorker(self);
+ 
+-    if (session.load_resources.worker == false) {
++    // snitchmd: Anubis runs its proof of work in a worker. Without it, the
++    // page never passes.
++    const anubis_worker_allowed = frame._bot_challenge == .anubis and session.allow_anubis_workers;
++    const loads_worker = session.load_resources.worker or anubis_worker_allowed;
++    if (!loads_worker) {
+         frame.page.status.noteSkipped(.worker);
+         return self;
+     }
 diff --git a/src/browser/webapi/net/WebSocket.zig b/src/browser/webapi/net/WebSocket.zig
 index 5c0bc2bc801ec053e38bce07b8c63fd5c0a5f03d..fc879e1f3c051b2efc19e024b6d31339fb1e2ffa 100644
 --- a/src/browser/webapi/net/WebSocket.zig
@@ -2570,6 +2636,19 @@ index 2a4adbecdc42f0abd32620d723e08c452ec3a939..4a10f1c2bbc6618212fd29121c988b34
          }
  
          /// Turns a snake_case string to kebab-case in comptime.
+diff --git a/src/data/protocol.json b/src/data/protocol.json
+index fa5cb9db7319b84521ebdc942608b8dd49ecc37a..004c6ad738368e71b66a11078d1244ec800608e4 100644
+--- a/src/data/protocol.json
++++ b/src/data/protocol.json
+@@ -7,7 +7,7 @@
+     {"name":"getNodeDetails","description":"Details on one node: its role and name, whether it is interactive, its current value, and a CSS selector that finds it. Errors with InvalidNodeId when backendNodeId is unknown.","parameters":[{"name":"backendNodeId","description":"The node to describe.","type":"integer"}],"returns":[{"name":"nodeDetails","description":"An object with backendNodeId, tagName (text for a text node), role and isInteractive. When they apply: name, isDisabled, value (a non-empty password shows as *****; for an iframe, its current URL), inputType, placeholder, href (resolved to an absolute URL), id, class, selector, checked (checkboxes and radios) and options (value, text and selected) for a select or an input with a datalist. selector is the simplest CSS selector for which querySelector returns this element.","type":"object"}]},
+     {"name":"getStructuredData","description":"The main frame's machine-readable metadata: JSON-LD, microdata, Open Graph, Twitter Card, standard meta tags, useful <link> relations and the document's Link response header.","returns":[{"name":"structuredData","description":"An object. Always present: jsonLd (the text of each <script type=application/ld+json>, not parsed), openGraph (og: prefix removed; article:, profile:, book:, music: and video: keys kept as is), twitterCard (twitter: prefix removed), meta (title, language from <html lang>, charset, description, author, keywords, robots, viewport, generator, theme-color and http-equiv values) and links (canonical, icon, shortcut icon, apple-touch-icon, manifest, search, author, license, dns-prefetch and preconnect, resolved to absolute URLs). In these four maps, a key that appears more than once holds an array of strings. Only when found: alternate (href, hreflang, type and title of each <link rel=alternate>), microdata (top-level items in the HTML spec's JSON form: type, id and properties) and linkHeaders (rel and href for the service-doc, service-desc and api relations).","type":"object"}]},
+     {"name":"getContentSignal","description":"The Content-Signal preferences (https://contentsignals.org) that the main frame's host declares in its robots.txt, such as ai-train=no or search=yes. They are advisory: Lightpanda does not act on them. robots.txt is only fetched when Lightpanda obeys it, an option set at startup or with obeyRobots in configureCDP.","returns":[{"name":"available","description":"False when there is no parsed robots.txt for the host: Lightpanda does not obey robots.txt, the file is missing or could not be fetched, or the cached copy is older than 24 hours.","type":"boolean"},{"name":"contentSignals","description":"Each declared preference as name and value, in file order. Taken from the group for Lightpanda's user agent, or from the * group when that group has none. Empty when available is false.","type":"array","items":{"type":"object","properties":[{"name":"name","type":"string"},{"name":"value","type":"string"}]}}]},
+-    {"name":"getPageStatus","description":"What went wrong, or was left out, while loading the main frame: the document's status, bot challenges, script errors and the sub-resources and features that failed or were skipped.","returns":[{"name":"url","type":"string"},{"name":"httpStatus","optional":true,"type":"integer","description":"The document's HTTP status."},{"name":"botChallenge","optional":true,"type":"string","enum":["aws_waf","cloudflare","vercel"],"description":"Bot challenge recognized on the document."},{"name":"navigateError","optional":true,"type":"string","description":"Why the last navigation failed."},{"name":"jsErrors","type":"integer","description":"Uncaught script errors."},{"name":"unsupported","type":"object","description":"Count of calls into unsupported features. Keys: webgl, canvas2d."},{"name":"skipped","type":"object","description":"Count of resources not loaded because of --load-resources. Keys: iframe, worker, image, stylesheet, beacon."},{"name":"missingGlobals","type":"array","items":{"type":"string"},"description":"Globals named by uncaught ReferenceErrors, deduped and capped."},{"name":"failed","type":"object","description":"Count of sub-resource loads that got a status >= 400 or a network error. Keys: script, fetch, xhr."},{"name":"blocked","type":"object","description":"The 403s and 429s among failed. Keys: script, fetch, xhr."},{"name":"resourceChallenge","optional":true,"type":"string","enum":["aws_waf","cloudflare","vercel"],"description":"First bot challenge recognized on a sub-resource."}]},
++    {"name":"getPageStatus","description":"What went wrong, or was left out, while loading the main frame: the document's status, bot challenges, script errors and the sub-resources and features that failed or were skipped.","returns":[{"name":"url","type":"string"},{"name":"httpStatus","optional":true,"type":"integer","description":"The document's HTTP status."},{"name":"botChallenge","optional":true,"type":"string","enum":["anubis","aws_waf","cloudflare","vercel"],"description":"Bot challenge recognized on the document."},{"name":"navigateError","optional":true,"type":"string","description":"Why the last navigation failed."},{"name":"jsErrors","type":"integer","description":"Uncaught script errors."},{"name":"unsupported","type":"object","description":"Count of calls into unsupported features. Keys: webgl, canvas2d."},{"name":"skipped","type":"object","description":"Count of resources not loaded because of --load-resources. Keys: iframe, worker, image, stylesheet, beacon."},{"name":"missingGlobals","type":"array","items":{"type":"string"},"description":"Globals named by uncaught ReferenceErrors, deduped and capped."},{"name":"failed","type":"object","description":"Count of sub-resource loads that got a status >= 400 or a network error. Keys: script, fetch, xhr."},{"name":"blocked","type":"object","description":"The 403s and 429s among failed. Keys: script, fetch, xhr."},{"name":"resourceChallenge","optional":true,"type":"string","enum":["aws_waf","cloudflare","vercel"],"description":"First bot challenge recognized on a sub-resource."}]},
+     {"name":"detectForms","description":"Lists the main frame's <form> elements and the fields a user can fill in. A field outside the <form> that points to it with the form attribute is included. Hidden inputs and buttons (submit, button, image inputs and <button>) are left out, and so is a form with no fields left.","parameters":[{"name":"includeValidation","type":"boolean","optional":true,"description":"Include non-empty validationMessage. Custom password messages use a generic error. Defaults to false."}],"returns":[{"name":"forms","description":"One object per form, in document order, with backendNodeId, method (get, post or dialog, lowercase; get when the attribute is missing or not valid), fields, and action (the raw attribute, when not empty). Each field has backendNodeId, tagName (input, textarea or select), required and disabled. When they apply: name, inputType (input only), value (a non-empty password shows as *****), placeholder, options (value and text of each <option> in a select) and, with includeValidation, validationMessage.","type":"array","items":{"type":"object"}}]},
+     {"name":"clickNode","description":"Clicks an element the way a user does: the pointer moves over it, then the pointer and mouse down, up and click events fire as trusted events, focus moves as on a real mousedown, and the click's default action runs, such as following a link, submitting a form or toggling a checkbox. A disabled control gets the pointer events only. Returns once the events are dispatched, without waiting for a navigation the click starts. Errors with InvalidNodeId when the node is unknown, and InvalidParam when no id is given or the node is not an element.","parameters":[{"name":"backendNodeId","description":"The element to click.","optional":true,"type":"integer"},{"name":"nodeId","description":"Same as backendNodeId, which it overrides when both are given.","optional":true,"type":"integer"}]},
+     {"name":"fillNode","description":"Replaces the value of an <input>, <textarea> or <select> the way a user does. The element takes focus first. In a text control (text, email, number, <textarea>, and the like), the current text is selected and the new text typed over it: beforeinput, textInput and input fire as trusted events, then change. A control without a text cursor (date, color, range, and the like) takes the value whole, then input and change fire. A <select> picks the first option whose value is text, or none when no option matches, then input and change fire. Errors with InvalidNodeId when the node is unknown, with InvalidParam when no id is given or the element is not one of these, is a checkbox or radio, or is a disabled or read-only input or textarea, and with InternalError when a page script cancels the edit.","parameters":[{"name":"backendNodeId","description":"The element to fill.","optional":true,"type":"integer"},{"name":"nodeId","description":"Same as backendNodeId, which it overrides when both are given.","optional":true,"type":"integer"},{"name":"text","description":"The new value. For a <select>, the value of the option to pick.","type":"string"}]},
 diff --git a/src/help.zon b/src/help.zon
 index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c707d8edd 100644
 --- a/src/help.zon
@@ -2770,7 +2849,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c45c0222c0 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363dace624c2 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -2901,15 +2980,20 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
  }
  
  const markdown_accept = "Accept: text/markdown,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7";
-@@ -244,6 +320,7 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
- 
+@@ -245,6 +321,12 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
      // Stash scripts user want to inject.
      session.inject_scripts = opts.inject_script.items;
-+    session.load_resources = withRuleResources(session.load_resources, opts.rule);
  
++    // Checked before site rules add their resources, so a rule does not count
++    // as an explicit --load-resources.
++    const load_resources_default = session.load_resources == Config.LoadResources{};
++    session.allow_anubis_workers = load_resources_default;
++    session.load_resources = withRuleResources(session.load_resources, opts.rule);
++
      // One page per url. `PageHandle.frame()` always re-resolves the live frame,
      // so the handles stay valid across navigate / wait. The Runner's wait paths
-@@ -306,6 +383,16 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+     // already operate over every live page in the session.
+@@ -306,6 +388,16 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
  
      if (resolveWaitUntil(opts)) |wu| {
          try runner.waitForAll(opts.wait_ms, .{ .until = wu });
@@ -2926,7 +3010,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
      }
  
      // One slot per page; the first failure sticks.
-@@ -340,6 +427,26 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -340,6 +432,26 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
          }
      }
  
@@ -2953,7 +3037,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
      var http_error = false;
      for (pages.items, errors) |page, *err| {
          const frame = page.frame() orelse {
-@@ -351,7 +458,7 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -351,7 +463,7 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
          if (err.* == null) {
              err.* = frame._last_navigate_error;
          }
@@ -2962,7 +3046,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
              log.info(.app, "markdown served", .{ .url = frame.url });
          }
          if (err.* == null) {
-@@ -409,6 +516,35 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -409,6 +521,35 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
  /// same cookies, robots and proxy) and swaps it in for the page when it loads
  /// as markdown, marking it in `followed`. Otherwise the page is kept and
  /// converted as usual.
@@ -2987,8 +3071,8 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
 +    try runner.waitForFrame(page.frame_id, remainingMs(timer, timeout_ms), .{ .until = until });
 +}
 +
-+/// A challenge Lightpanda names by its headers, or a bare 403/429: Tumblr's and
-+/// DataDome's checks send no provider header.
++/// A challenge Lightpanda names by its headers or page (Anubis), or a bare
++/// 403/429: Tumblr's and DataDome's checks send no provider header.
 +fn looksLikeChallenge(frame: *const Frame) bool {
 +    if (frame._bot_challenge != null) return true;
 +    const status = frame._http_status orelse return false;
@@ -2998,7 +3082,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
  fn followMarkdownAlternates(session: *Session, pages: []Session.PageHandle, errors: []const ?anyerror, timeout_ms: u32, followed: []bool) !void {
      const arena = session.arena.allocator();
      const alternates = try arena.alloc(?Session.PageHandle, pages.len);
-@@ -521,7 +657,7 @@ const Binary = union(enum) {
+@@ -521,7 +662,7 @@ const Binary = union(enum) {
  };
  
  fn prepareBinary(arena: std.mem.Allocator, frame: *Frame, opts: FetchOpts) !Binary {
@@ -3007,7 +3091,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
      return switch (opts.dump_mode.?) {
          .png => .{ .png = try screenshot.preparePng(arena, state, pngOpts(frame), frame) },
          .pdf => .{ .pdf = try pdf.prepare(arena, state, .{}, frame) },
-@@ -533,11 +669,63 @@ fn pngOpts(frame: *Frame) screenshot.Opts {
+@@ -533,11 +674,63 @@ fn pngOpts(frame: *Frame) screenshot.Opts {
      return .fromViewport(frame.page.getViewport(), true);
  }
  
@@ -3075,7 +3159,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
  }
  
  fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Frame, alternate: bool, writer: *std.Io.Writer) !void {
-@@ -546,10 +734,19 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
+@@ -546,10 +739,19 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
      }
      var arena: std.heap.ArenaAllocator = .init(app.allocator);
      defer arena.deinit();
@@ -3097,7 +3181,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
          .png => {
              _ = try screenshot.png(arena.allocator(), state, pngOpts(frame), writer, frame);
          },
-@@ -585,6 +782,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
+@@ -585,6 +787,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
  
  // Writes a single page's result object. Framing (the enclosing array and any
  // separators / trailing newline) is the caller's responsibility.
@@ -3120,7 +3204,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
  fn writeJsonEnvelope(writer: *std.Io.Writer, frame: ?*Frame, dump_mode: ?Config.DumpFormat, content: anytype, err: ?anyerror) !void {
      const meta: ?Frame.HttpMetadata = if (frame) |f| f.httpMetadata() else null;
      try std.json.Stringify.value(.{
-@@ -835,16 +1048,24 @@ test "fetch: followMarkdownAlternates swaps in a page's markdown alternate" {
+@@ -835,16 +1053,24 @@ test "fetch: followMarkdownAlternates swaps in a page's markdown alternate" {
      try testing.expectString(@embedFile("browser/tests/markdown_source.txt"), aw.written());
  }
  
@@ -3148,7 +3232,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
      var runner = session.runner(.{});
      try runner.waitForAll(2000, .{ .until = .load });
  
-@@ -854,12 +1075,1301 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -854,12 +1080,1370 @@ test "fetch: a markdown dump asks the server for markdown" {
  
      aw.clearRetainingCapacity();
      try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, not_asked.frame().?, false, &aw.writer);
@@ -3622,6 +3706,75 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..cc1ef21df8678a73462f3c44834244c4
 +        page.close();
 +    }
 +}
++
++test "fetch: an Anubis page runs its worker with workers off and is waited out" {
++    const session = testing.test_session;
++    defer session.closeAllPages();
++    // fetch without --load-resources: workers off, Anubis workers allowed.
++    const saved: SavedResources = .set(session, .{}, true);
++    defer saved.restore(session);
++
++    const page = try session.createPage();
++    try page.navigate("http://127.0.0.1:9582/challenge/anubis/pass", navigateOpts(.{ .dump = .{} }));
++    var runner = session.runner(.{});
++    try runner.waitForAll(2000, .{ .until = .load });
++
++    try testing.expectEqual(.anubis, page.frame().?._bot_challenge.?);
++
++    try waitOutChallenge(&runner, page, 2000, .load);
++    try testing.expectString("http://127.0.0.1:9582/challenge/passed", page.frame().?.url);
++    try testing.expectEqual(null, page.frame().?._bot_challenge);
++}
++
++test "fetch: an Anubis page that does not pass stays a challenge" {
++    const session = testing.test_session;
++    defer session.closeAllPages();
++
++    const page = try session.createPage();
++    try page.navigate("http://127.0.0.1:9582/challenge/anubis/stuck", navigateOpts(.{ .dump = .{} }));
++    var runner = session.runner(.{});
++    try runner.waitForAll(2000, .{ .until = .load });
++
++    try waitOutChallenge(&runner, page, 200, .load);
++    try testing.expectEqual(.anubis, page.frame().?._bot_challenge.?);
++}
++
++test "fetch: an explicit --load-resources without worker keeps an Anubis page's worker off" {
++    const session = testing.test_session;
++    defer session.closeAllPages();
++    // fetch with --load-resources none.
++    const saved: SavedResources = .set(session, .{ .none = true }, false);
++    defer saved.restore(session);
++
++    const page = try session.createPage();
++    try page.navigate("http://127.0.0.1:9582/challenge/anubis/pass", navigateOpts(.{ .dump = .{} }));
++    var runner = session.runner(.{});
++    try runner.waitForAll(2000, .{ .until = .load });
++
++    // Longer than the 300 ms the page takes to pass once its worker replies,
++    // so a running worker would pass it here.
++    try waitOutChallenge(&runner, page, 600, .load);
++    try testing.expectEqual(.anubis, page.frame().?._bot_challenge.?);
++}
++
++/// The session fields fetch sets from `--load-resources`, swapped in by a test
++/// and put back by `restore`.
++const SavedResources = struct {
++    load_resources: Config.LoadResources,
++    allow_anubis_workers: bool,
++
++    fn set(session: *Session, load_resources: Config.LoadResources, allow_anubis_workers: bool) SavedResources {
++        const saved: SavedResources = .{ .load_resources = session.load_resources, .allow_anubis_workers = session.allow_anubis_workers };
++        session.load_resources = load_resources;
++        session.allow_anubis_workers = allow_anubis_workers;
++        return saved;
++    }
++
++    fn restore(self: SavedResources, session: *Session) void {
++        session.load_resources = self.load_resources;
++        session.allow_anubis_workers = self.allow_anubis_workers;
++    }
++};
 +
 +test "fetch: a site rule waits for content, drops clutter and falls back on a missing content element" {
 +    const session = testing.test_session;
@@ -4641,7 +4794,7 @@ index c7812d33e661b7062402aa6cc5abfeb4678e13db..3b1a830676126d214016d37f1766b5bb
      var out: std.Io.Writer.Allocating = .init(testing.arena_allocator);
      const server = try testLoadPage("http://localhost:9582/src/browser/tests/mcp_press_form.html", &out.writer);
 diff --git a/src/network/HttpClient.zig b/src/network/HttpClient.zig
-index 1a1163a865d5d7569db9e2e5de1600820fb558ca..d1edc276ad0c43c1e683c978df72a5c652396d05 100644
+index 1a1163a865d5d7569db9e2e5de1600820fb558ca..e785f8fc6a4613d9b63fe697937e9a15d46dcbee 100644
 --- a/src/network/HttpClient.zig
 +++ b/src/network/HttpClient.zig
 @@ -493,6 +493,13 @@ pub fn getLanguages(self: *const Client) []const []const u8 {
@@ -4686,7 +4839,16 @@ index 1a1163a865d5d7569db9e2e5de1600820fb558ca..d1edc276ad0c43c1e683c978df72a5c6
              try self.addHeader(hdr.name, hdr.value, .{ .source = hdr.source });
          }
  
-@@ -6441,8 +6451,9 @@ test "HttpClient: fetch metadata headers" {
+@@ -5132,6 +5142,8 @@ const Synthetic = struct {
+ };
+ 
+ pub const BotChallenge = enum {
++    // snitchmd: recognized by its page, not headers (see Frame.recognizeAnubis).
++    anubis,
+     aws_waf,
+     cloudflare,
+     vercel,
+@@ -6441,8 +6453,9 @@ test "HttpClient: fetch metadata headers" {
          try setFetchMetadataHeaders(&transfer, transfer.destination());
          try testing.expectEqual("none", transfer.findRequestHeader("sec-fetch-site").?);
          try testing.expectEqual("navigate", transfer.findRequestHeader("sec-fetch-mode").?);
@@ -10294,20 +10456,31 @@ index 3a7a9583e8b36c7423cbbdc77e9c8a9d7974da9f..5e873f35fab704bc0204df47bc671e04
  
  pub const Telemetry = TelemetryT(@import("lightpanda.zig"));
 diff --git a/src/test_routes.zig b/src/test_routes.zig
-index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..6e83909ef663edbd6c066689b43e0fd0c7718d2b 100644
+index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..9d1d5b2a086225a2ddb6a68c631e8f3f3d0ef636 100644
 --- a/src/test_routes.zig
 +++ b/src/test_routes.zig
-@@ -37,6 +37,9 @@ var sse_reconnect_hits = std.atomic.Value(usize).init(0);
+@@ -37,6 +37,20 @@ var sse_reconnect_hits = std.atomic.Value(usize).init(0);
  // tells the challenge (first request) from the retry (second).
  var auth_proxy_challenged = std.atomic.Value(bool).init(false);
  
 +// snitchmd: a bot challenge page whose JS passes it after 300 ms.
 +const slow_pass_html = "<title>Just a moment...</title><script>setTimeout(() => location.replace('/challenge/passed'), 300)</script>";
 +
++const anubis_html = "<title>Making sure you're not a bot!</title><script id=\"anubis_version\" type=\"application/json\">\"v1.28.1\"</script><script id=\"anubis_challenge\" type=\"application/json\">{}</script>";
++
++// snitchmd: starts its worker from a module script, as Anubis does.
++const anubis_pass_html = anubis_html ++
++    \\<script type="module">
++    \\  const w = new Worker('/src/browser/tests/worker/echo-worker.js');
++    \\  w.onmessage = () => setTimeout(() => location.replace('/challenge/passed'), 300);
++    \\  w.postMessage(1);
++    \\</script>
++;
++
  /// A `/src/browser/tests/` load with `held=1` in its query waits while this is
  /// set, so a test can keep a load in flight exactly as long as it needs.
  pub var hold_loads = std.atomic.Value(bool).init(false);
-@@ -401,6 +404,106 @@ pub fn handle(req: *std.http.Server.Request) !void {
+@@ -401,6 +415,106 @@ pub fn handle(req: *std.http.Server.Request) !void {
          });
      }
  
@@ -10414,7 +10587,7 @@ index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..6e83909ef663edbd6c066689b43e0fd0
      if (std.mem.eql(u8, path, "/redirect-target")) {
          return req.respond("<!DOCTYPE html><title>landed</title>", .{
              .extra_headers = &.{
-@@ -548,6 +651,54 @@ pub fn handle(req: *std.http.Server.Request) !void {
+@@ -548,6 +662,71 @@ pub fn handle(req: *std.http.Server.Request) !void {
          });
      }
  
@@ -10452,6 +10625,23 @@ index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..6e83909ef663edbd6c066689b43e0fd0
 +    if (std.mem.eql(u8, path, "/challenge/unnamed/slow-pass")) {
 +        return req.respond(slow_pass_html, .{
 +            .status = .forbidden,
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++            },
++        });
++    }
++
++    // snitchmd: Anubis answers 200 and is recognized only by its page.
++    if (std.mem.eql(u8, path, "/challenge/anubis/pass")) {
++        return req.respond(anubis_pass_html, .{
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++            },
++        });
++    }
++
++    if (std.mem.eql(u8, path, "/challenge/anubis/stuck")) {
++        return req.respond(anubis_html, .{
 +            .extra_headers = &.{
 +                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
 +            },
