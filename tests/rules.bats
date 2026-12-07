@@ -160,6 +160,25 @@ fetch_with_rules() {
   [[ "$output" == *'```json'* && "$output" != *"mcpServers"* ]]
 }
 
+@test "apify actor input schema page returns its own Markdown with fenced code" {
+  fetch_with_rules "https://apify.com/apify/web-scraper/input-schema"
+  [[ "$output" == '# Web Scraper (`apify/web-scraper`) Actor'* ]]
+  headings="$(awk '/^(```|~~~)/ { fence = !fence; next } !fence && /^#/' <<<"$output")"
+  grep -qx '# Actor input Schema' <<<"$headings"
+  [ -z "$(grep -xE "## What's an Apify Actor\?|## How to integrate an Actor\?|# Changelog|# API" <<<"$headings" || true)" ]
+  fences="$(grep -c '^```' <<<"$output" || true)"
+  [ "$fences" -ge 10 ] && [ $((fences % 2)) -eq 0 ]
+}
+
+@test "apify actor API page keeps the API section with fenced code" {
+  fetch_with_rules "https://apify.com/foxlabs/company-enrichment/api"
+  [[ "$output" == '# Company Data Enrichment'*$'Actor\n\n'* ]]
+  headings="$(awk '/^(```|~~~)/ { fence = !fence; next } !fence && /^#/' <<<"$output")"
+  grep -qx '# API' <<<"$headings"
+  [ -z "$(grep -xE "## What's an Apify Actor\?|## How to integrate an Actor\?|# Changelog" <<<"$headings" || true)" ]
+  [[ "$output" == *$'\n```javascript\nimport { ApifyClient } from '* && "$output" == *$'\n```python\n'* ]]
+}
+
 @test "shopify community thread returns the discussion as clean Markdown" {
   fetch_with_rules "https://community.shopify.com/t/best-app-for-bulk-uploading-resizing-images/54918"
   [[ "$output" == $'# Best App for Bulk Uploading & Resizing Images?\n\n**Author:** [@WeStan](https://community.shopify.com/u/WeStan)\\\n**Post date:** ['* ]]

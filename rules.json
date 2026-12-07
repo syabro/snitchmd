@@ -197,6 +197,27 @@
       ]
     },
     {
+      "host": "apify.com",
+      "path": "/*/*/input-schema/",
+      "exactPath": true,
+      "removeSections": [
+        "## What's an Apify Actor?",
+        "## How to integrate an Actor?",
+        "# Changelog",
+        "# API"
+      ]
+    },
+    {
+      "host": "apify.com",
+      "path": "/*/*/api/",
+      "exactPath": true,
+      "removeSections": [
+        "## What's an Apify Actor?",
+        "## How to integrate an Actor?",
+        "# Changelog"
+      ]
+    },
+    {
       "host": "community.shopify.com",
       "path": "/t/*/*/",
       "removeRanges": [

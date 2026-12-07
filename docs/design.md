@@ -167,8 +167,11 @@ Markdown `accept`, see Lightpanda capabilities and behavior.
 Pages tested on 2026-12-07 answered HTML to Safari's `Accept` and went through HTML extraction:
 
 - cloudflare.com pages outside developers.cloudflare.com
-- apify.com Actor sub-pages (`/api`, `/input-schema`)
+- apify.com Actor sub-pages other than `/api` and `/input-schema`
 - shopify.dev outside `/docs/api/`
+
+The apify.com `/input-schema` rule cuts the same platform sections as the Actor page rule. The
+`/api` rule keeps the `# API` section, which is that page's subject.
 
 The community.shopify.com and meta.discourse.org rules cover threads (`/t/<slug>/<id>`) and reply
 permalinks (`/t/<slug>/<id>/<n>`), so a permalink returns the reply it names.
@@ -340,8 +343,8 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
     (`/t/<slug>/<id>/<n>`), so they stay on served Markdown and return the reply they name.
   - Markdown-serving pages without a Markdown rule (cloudflare.com outside
     developers.cloudflare.com, Discourse forums other than community.shopify.com and
-    meta.discourse.org, apify and shopify.dev pages outside the rules) now go through HTML
-    extraction.
+    meta.discourse.org, apify pages other than Actor pages, `/api` and `/input-schema`, shopify.dev
+    pages outside the rules) now go through HTML extraction.
 
 - [ ] DSG-040 Pass Anubis challenges		#challenge #user-required
   Pages behind Anubis (lore.kernel.org, sourceware.org, trac.ffmpeg.org) come back with their content.
