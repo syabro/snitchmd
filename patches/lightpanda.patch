@@ -4551,7 +4551,7 @@ index c7812d33e661b7062402aa6cc5abfeb4678e13db..3b1a830676126d214016d37f1766b5bb
      var out: std.Io.Writer.Allocating = .init(testing.arena_allocator);
      const server = try testLoadPage("http://localhost:9582/src/browser/tests/mcp_press_form.html", &out.writer);
 diff --git a/src/network/HttpClient.zig b/src/network/HttpClient.zig
-index 1a1163a865d5d7569db9e2e5de1600820fb558ca..b69c08c1b9e9d14f8d3c41ac074c16e825dc4f51 100644
+index 1a1163a865d5d7569db9e2e5de1600820fb558ca..d1edc276ad0c43c1e683c978df72a5c652396d05 100644
 --- a/src/network/HttpClient.zig
 +++ b/src/network/HttpClient.zig
 @@ -493,6 +493,13 @@ pub fn getLanguages(self: *const Client) []const []const u8 {
@@ -4568,7 +4568,26 @@ index 1a1163a865d5d7569db9e2e5de1600820fb558ca..b69c08c1b9e9d14f8d3c41ac074c16e8
  // Headers _all_ requests include.
  pub fn baselineHeaders(self: *const Client) [4]Transfer.RequestHeader {
      return .{
-@@ -4385,6 +4392,8 @@ pub const Transfer = struct {
+@@ -1296,12 +1303,13 @@ pub fn setFetchMetadataHeaders(transfer: *Transfer, dest: []const u8) !void {
+         .same_origin => "same-origin",
+         .navigate => "navigate",
+     }, .{});
+-    // Only a navigation the user started (address bar, CDP) has an activation
+-    // to report; we don't track the transient kind a click gives a script.
+-    if (req.request_mode == .navigate and req.initiator_origin == null) {
+-        try transfer.setHeader("Sec-Fetch-User", "?1", .{});
+-    }
+     try transfer.setHeader("Sec-Fetch-Dest", dest, .{});
++    // snitchmd: Safari sends no Sec-Fetch-User and marks a document load with
++    // Priority. Bot protection (Indeed, Reuters) rejects a Safari User-Agent
++    // that contradicts either.
++    if (req.request_mode == .navigate and std.mem.eql(u8, dest, "document")) {
++        try transfer.setHeader("Priority", "u=0, i", .{});
++    }
+ }
+ 
+ // RobotsGate resumption.
+@@ -4385,6 +4393,8 @@ pub const Transfer = struct {
      // The client's baseline headers, added to every request at creation.
      fn seedHeaders(self: *Transfer) !void {
          for (self.client.baselineHeaders()) |hdr| {
@@ -4577,8 +4596,19 @@ index 1a1163a865d5d7569db9e2e5de1600820fb558ca..b69c08c1b9e9d14f8d3c41ac074c16e8
              try self.addHeader(hdr.name, hdr.value, .{ .source = hdr.source });
          }
  
+@@ -6441,8 +6451,9 @@ test "HttpClient: fetch metadata headers" {
+         try setFetchMetadataHeaders(&transfer, transfer.destination());
+         try testing.expectEqual("none", transfer.findRequestHeader("sec-fetch-site").?);
+         try testing.expectEqual("navigate", transfer.findRequestHeader("sec-fetch-mode").?);
+-        try testing.expectEqual("?1", transfer.findRequestHeader("sec-fetch-user").?);
++        try testing.expectEqual(null, transfer.findRequestHeader("sec-fetch-user"));
+         try testing.expectEqual("document", transfer.findRequestHeader("sec-fetch-dest").?);
++        try testing.expectEqual("u=0, i", transfer.findRequestHeader("priority").?);
+ 
+         // none sticks across redirects
+         transfer.req.url = "https://b.test/";
 diff --git a/src/network/http.zig b/src/network/http.zig
-index 2533b34a5d5634592adb4682bfd6979cfa2f1f2a..aa57bf7b3027d7e3493b6cc12e91c610fdd08543 100644
+index 2533b34a5d5634592adb4682bfd6979cfa2f1f2a..f278042f0a0d9b4387ae0d9e314afe03649617aa 100644
 --- a/src/network/http.zig
 +++ b/src/network/http.zig
 @@ -471,6 +471,9 @@ pub const Connection = struct {
@@ -4591,6 +4621,18 @@ index 2533b34a5d5634592adb4682bfd6979cfa2f1f2a..aa57bf7b3027d7e3493b6cc12e91c610
          self.transport = .none;
          self.clearHeaders();
  
+@@ -483,8 +486,9 @@ pub const Connection = struct {
+ 
+         // compression, don't remove this. CloudFront will send gzip content
+         // even if we don't support it, and then it won't be decompressed.
+-        // empty string means: use whatever's available
+-        try libcurl.curl_easy_setopt(self._easy, .accept_encoding, "");
++        // snitchmd: the list in Safari's order; an empty string would make curl
++        // list the same encodings in its own order.
++        try libcurl.curl_easy_setopt(self._easy, .accept_encoding, "gzip, deflate, br, zstd");
+ 
+         if (comptime lp.IS_TEST) {
+             try libcurl.curl_easy_setopt(self._easy, .connect_to, test_connect_to);
 diff --git a/src/rust/Cargo.lock b/src/rust/Cargo.lock
 index 873b27796bce185d66842c75944296c0903037b8..c1580652cf215ff3fd584525e12e2645f193aeff 100644
 --- a/src/rust/Cargo.lock
