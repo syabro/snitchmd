@@ -288,3 +288,73 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   (previously 30.24 s), and the Wikipedia Markdown article in 0.50 s (previously 30.22 s).
   GitHub's Markdown matched byte for byte. Wikipedia differed only in eight footnote link labels.
   The challenge-site acceptance check is still open.
+
+- [ ] DSG-039 Send Safari's `Accept` on the page request		#fingerprint !high
+  Sites that reject a non-browser `Accept` (fiverr.com) answer `snitchmd URL` with the page.
+
+  In its default mode `snitchmd URL` asks for Markdown with
+  `Accept: text/markdown,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7`.
+  Safari sends `text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8`. fiverr.com
+  (PerimeterX) answers the first request 403 with the first header and 200 with the second; a
+  curl_cffi `safari` request with only this header swapped shows the same split.
+
+  Sites that serve Markdown on request (cloudflare.com, shopify.dev, Apify, G2 documentation,
+  Discourse) and the rules built on that Markdown must keep working.
+
+  DoD:
+  - `snitchmd "https://www.fiverr.com/search/gigs?query=logo+design"` returns the search results
+  - the page request to a site without a Markdown rule carries Safari's `Accept`
+  - `just test-rules` passes
+  - `docs/design.md` describes when Markdown is requested
+
+- [ ] DSG-040 Pass Anubis challenges		#challenge
+  Pages behind Anubis (lore.kernel.org, sourceware.org, trac.ffmpeg.org) come back with their content.
+
+  Anubis answers 200 with a proof-of-work page. Two things stop snitchmd. The work runs in a Web
+  Worker, and `fetch` does not load workers by default. With `--load-resources worker` the work
+  finishes and the page schedules a navigation to `/.within.website/x/cmd/anubis/api/pass-challenge`,
+  but fetch dumps the challenge page first: it waits out a challenge only when Lightpanda names one
+  by its headers or the status is 403 or 429.
+
+  DoD:
+  - `snitchmd https://trac.ffmpeg.org/wiki/Encode/H.264`, `snitchmd https://lore.kernel.org/lkml/`
+    and `snitchmd "https://sourceware.org/bugzilla/describecomponents.cgi?product=glibc"` return the
+    page content with no extra options
+  - an Anubis page that does not pass within `--wait-ms` exits 1 as a bot challenge
+  - `docs/design.md` lists Anubis among the challenges fetch waits out
+
+- [ ] DSG-041 Keep the listing on catalog and search pages		#extraction
+  Catalog, search-result and home pages come back with their items.
+
+  On pages that are a list of items, rs-trafilatura keeps one small block and drops the list. The
+  page is loaded in full: `--dump markdown_full` has the content. Pages, the size of the default
+  output, and a phrase from the dropped content:
+
+  - https://www.idealista.it/ — 4,573 chars, lacks "appartamenti"
+  - https://www.nike.com/w/mens-shoes-nik1zy7ok — 386 chars, an error block, lacks "Sneakers"
+  - https://www.delta.com/us/en/flight-deals/overview — 3,596 chars, terms only, lacks "Flight Deals"
+  - https://www.subito.it/annunci-italia/vendita/usato/?q=caldaia — 1,970 chars, lacks "annunci"
+  - https://www.trustpilot.com/review/www.amazon.com — 1,357 chars, lacks "TrustScore"
+  - https://www.amazon.com/s?k=mechanical+keyboard — 419 chars, lacks "results for"
+
+  DoD:
+  - each page above returns its phrase from `snitchmd URL` with no extra options
+  - `just test-sites` passes
+
+- [ ] DSG-042 Retry a blocked page as a link-preview bot		#fingerprint
+  Sites that block the Safari request but serve link previews return their page.
+
+  glassdoor.com, adidas.com, ebay.com, yelp.com, redfin.com, expedia.com and nytimes.com block a
+  Safari 27 request from the test IP (403, 405, 429 or a bot-check page) and answer the User-Agents
+  of Slack's and iMessage's link previews with the page. sharp-search retries a blocked fetch with
+  these two:
+
+  - `Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)`
+  - `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0`
+
+  DoD:
+  - a page that ends blocked as Safari is fetched again with the preview User-Agents, and the first
+    answer with content is returned
+  - at least five of the seven sites above return their content from `snitchmd URL`
+  - an option turns the retry off
+  - `docs/design.md` describes the retry
