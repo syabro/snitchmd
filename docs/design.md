@@ -373,23 +373,57 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   and in Lightpanda's clone code. Open question for the owner. Is that engine change part of this
   task or a task of its own?
 
-- [ ] DSG-041 Keep the listing on catalog and search pages		#extraction
-  Catalog, search-result and home pages come back with their items.
+- [ ] DSG-041 Add rules for catalog and search pages of six sites		#extraction #user-required
+  Catalog and search pages of six sites come back with their items.
 
-  On pages that are a list of items, rs-trafilatura keeps one small block and drops the list. The
-  page is loaded in full: `--dump markdown_full` has the content. Pages, the size of the default
-  output, and a phrase from the dropped content:
+  On these pages the default output keeps one small block and drops the list. The page is
+  loaded in full: `--dump markdown_full` has the content. Each site gets its own rule in
+  `rules.json` that names the list area with `content` and cuts the noise with `remove`.
 
-  - https://www.idealista.it/ — 4,573 chars, lacks "appartamenti"
-  - https://www.nike.com/w/mens-shoes-nik1zy7ok — 386 chars, an error block, lacks "Sneakers"
-  - https://www.delta.com/us/en/flight-deals/overview — 3,596 chars, terms only, lacks "Flight Deals"
-  - https://www.subito.it/annunci-italia/vendita/usato/?q=caldaia — 1,970 chars, lacks "annunci"
-  - https://www.trustpilot.com/review/www.amazon.com — 1,357 chars, lacks "TrustScore"
-  - https://www.amazon.com/s?k=mechanical+keyboard — 419 chars, lacks "results for"
+  - https://www.idealista.it/ — lacks "appartamenti"
+  - https://www.nike.com/w/mens-shoes-nik1zy7ok — lacks "Sneakers"
+  - https://www.delta.com/us/en/flight-deals/overview — lacks "Flight Deals"
+  - https://www.subito.it/annunci-italia/vendita/usato/?q=caldaia — lacks "annunci"
+  - https://www.trustpilot.com/review/www.amazon.com — lacks "TrustScore"
+  - https://www.amazon.com/s?k=mechanical+keyboard — lacks "results for"
+
+  User decision: solve with per-site rules only. No change to the extraction code, no
+  whole-page fallback, no thresholds.
 
   DoD:
   - each page above returns its phrase from `snitchmd URL` with no extra options
-  - `just test-sites` passes
+  - each rule has a live test in `tests/rules.bats`
+  - `just test-rules` passes
+
+  **delta.com passes.**
+  A rule for `/us/en/flight-deals/overview` takes `main` and drops everything from the first
+  call-to-action block on: promos and Terms & Conditions. The page returns the H1, the six deal
+  cards and the region and city lists. Each deal card is a link around an H3, so it comes out
+  as `[### Title\n\n](/url)`.
+
+  **The other five need more than a rule.**
+  On each of them the phrase sits in markup that rs-trafilatura drops whatever the rule names as
+  content. On idealista.it and nike.com the list does too. A rule can only pick and remove
+  elements.
+
+  - idealista.it: the provinces with their ad counts are a `<nav>`. rs-trafilatura drops `nav`
+    even as the content root. The rest of the block is filter links.
+  - nike.com: the H1 is in a `<header>` outside `article`/`main`. Each product card is wrapped
+    in `<figure>`. The main extraction drops both. With content `#Wall` only rs-trafilatura's
+    plain-text fallback returns the grid, as one line of names and prices without links.
+  - subito.it: "annunci" is in a filter `<label>`, which is dropped. The result counter is
+    dropped too. The ads and their prices come back without a rule.
+  - trustpilot.com: "TrustScore" is in a `<button>` and in the sidebar's "We advocate against
+    bias" text. Both are dropped. Content on the parent of `section[class*="reviewListContainer"]`
+    with `pageType: listing` and the filter and banner sections removed returns the 20 reviews,
+    each on one line and without star ratings.
+  - amazon.com: "results for" is an `<h2>` inside the `<h1>`, inside a block whose class
+    contains `widget`. Content `#search` returns the 16 results, without the phrase. With the
+    `widget` class renamed in a copy of the page the `<h1>` still comes out empty.
+
+  Open question for the owner. Does this task take extraction changes for these five (keeping
+  `nav`, `figure`, `label` and `button` text, a header outside `main`, the `widget` class and a
+  heading nested in a heading), or do they become tasks of their own?
 
 - [ ] DSG-042 Retry a blocked page as a link-preview bot		#fingerprint
   Sites that block the Safari request but serve link previews return their page.
