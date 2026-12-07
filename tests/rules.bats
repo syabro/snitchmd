@@ -327,6 +327,18 @@ fetch_with_rules() {
   [ "${#output}" -gt 5000 ]
 }
 
+@test "delta flight deals overview returns the deal cards and destinations without terms" {
+  fetch_with_rules "https://www.delta.com/us/en/flight-deals/overview"
+  [[ "$output" == $'# Flight Deals & Destinations\n\n'* ]]
+  [[ "$output" == *"](/us/en/flight-deals/current-flight-deals)"* && "$output" == *"](/us/en/flight-deals/premium-cabin-flight-deals)"* ]]
+  [[ "$output" == *$'\n## Explore Destinations\n'* ]]
+  cities="$({ grep -o '(/us/en/flight-deals/[^)]*/flights-to-[^)]*)' <<<"$output" || true; } | sort -u | wc -l)"
+  [ "$cities" -ge 30 ]
+  for chrome in "Terms & Conditions" "Travel Planning" "INTERACTIVE ROUTE MAP" "Go See With SkyMiles"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
+}
+
 @test "amazon product page returns title and bullets (WAF)" {
   [ "${RUN_PROTECTED:-}" = "1" ] || skip "set RUN_PROTECTED=1 to run WAF/DataDome tests"
   fetch_with_rules "https://www.amazon.com/dp/B0BSHF7WHW"

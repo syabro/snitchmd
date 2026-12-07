@@ -63,6 +63,13 @@
       "remove": ["[aria-label*=\"Related reels\"]"]
     },
     {
+      "host": "delta.com",
+      "path": "/us/en/flight-deals/overview/",
+      "exactPath": true,
+      "content": "main",
+      "remove": ["main > .sectioncta, main > .sectioncta ~ *"]
+    },
+    {
       "host": "wsj.com",
       "path": "/",
       "remove": ["a[href^=\"https://ad.doubleclick.net/\"]"]
