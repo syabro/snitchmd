@@ -339,6 +339,16 @@ fetch_with_rules() {
   done
 }
 
+@test "nike catalog returns the product cards with links and prices" {
+  fetch_with_rules "https://www.nike.com/w/mens-shoes-nik1zy7ok"
+  # Each card: name linked to its product page, then subtitle and price lines.
+  products="$({ grep -oE '^\[[^]]+\]\(https://www\.nike\.com/t/[^)]+\)' <<<"$output" || true; } | sort -u | wc -l)"
+  prices="$(grep -cxE '\$[0-9]+(\.[0-9]{2})?' <<<"$output" || true)"
+  [ "$products" -ge 20 ]
+  [ "$prices" -ge 20 ]
+  [[ "$output" != *"We had an issue with your request"* ]]
+}
+
 @test "amazon product page returns title and bullets (WAF)" {
   [ "${RUN_PROTECTED:-}" = "1" ] || skip "set RUN_PROTECTED=1 to run WAF/DataDome tests"
   fetch_with_rules "https://www.amazon.com/dp/B0BSHF7WHW"

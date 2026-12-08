@@ -95,6 +95,11 @@
       "remove": ["[aria-label*=\"Related reels\"]"]
     },
     {
+      "host": "nike.com",
+      "path": "/w/",
+      "includeImages": true
+    },
+    {
       "host": "delta.com",
       "path": "/us/en/flight-deals/overview/",
       "exactPath": true,
