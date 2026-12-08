@@ -1582,6 +1582,28 @@ index 0000000000000000000000000000000000000000..c4ab8281f70392450257a1dcf62c487d
 +> Fetch the complete documentation index at: https://docs.example.com/llms.txt
 +
 +Tides turn twice a day.
+diff --git a/src/browser/tests/snitchmd/figure_cards.html b/src/browser/tests/snitchmd/figure_cards.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..992f64c3688b8c09c1455b6c906bf857c5855ff2
+--- /dev/null
++++ b/src/browser/tests/snitchmd/figure_cards.html
+@@ -0,0 +1,16 @@
++<!DOCTYPE html>
++<html>
++<head><title>Shoes</title></head>
++<body>
++<main>
++  <div class="product-grid">
++    <div class="product-card"><figure><a class="product-card__link-overlay" href="https://e.com/t/runner-one">Runner One</a><a aria-label="Runner One" class="product-card__img-link-overlay" href="https://e.com/t/runner-one"><img alt="Runner One Road Running Shoes" src="https://e.com/img/runner-one.png"></a><div class="product-card__info"><div class="product-card__title">Runner One</div><div class="product-card__subtitle">Road Running Shoes</div><div class="product-price">$120</div></div></figure></div>
++    <div class="product-card"><figure><a class="product-card__link-overlay" href="https://e.com/t/runner-two">Runner Two</a><a aria-label="Runner Two" class="product-card__img-link-overlay" href="https://e.com/t/runner-two"><img alt="Runner Two Trail Running Shoes" src="https://e.com/img/runner-two.png"></a><div class="product-card__info"><div class="product-card__title">Runner Two</div><div class="product-card__subtitle">Trail Running Shoes</div><div class="product-price">$135</div></div></figure></div>
++    <div class="product-card"><figure><a class="product-card__link-overlay" href="https://e.com/t/court-three">Court Three</a><a aria-label="Court Three" class="product-card__img-link-overlay" href="https://e.com/t/court-three"><img alt="Court Three Basketball Shoes" src="https://e.com/img/court-three.png"></a><div class="product-card__info"><div class="product-card__title">Court Three</div><div class="product-card__subtitle">Basketball Shoes</div><div class="product-price">$150</div></div></figure></div>
++    <div class="product-card"><figure><a class="product-card__link-overlay" href="https://e.com/t/court-four">Court Four</a><a aria-label="Court Four" class="product-card__img-link-overlay" href="https://e.com/t/court-four"><img alt="Court Four Basketball Shoes" src="https://e.com/img/court-four.png"></a><div class="product-card__info"><div class="product-card__title">Court Four</div><div class="product-card__subtitle">Basketball Shoes</div><div class="product-price">$165</div></div></figure></div>
++    <div class="product-card"><figure><a class="product-card__link-overlay" href="https://e.com/t/walker-five">Walker Five</a><a aria-label="Walker Five" class="product-card__img-link-overlay" href="https://e.com/t/walker-five"><img alt="Walker Five Men's Shoes" src="https://e.com/img/walker-five.png"></a><div class="product-card__info"><div class="product-card__title">Walker Five</div><div class="product-card__subtitle">Men's Shoes</div><div class="product-price">$95</div></div></figure></div>
++    <div class="product-card"><figure><a class="product-card__link-overlay" href="https://e.com/t/walker-six">Walker Six</a><a aria-label="Walker Six" class="product-card__img-link-overlay" href="https://e.com/t/walker-six"><img alt="Walker Six Men's Shoes" src="https://e.com/img/walker-six.png"></a><div class="product-card__info"><div class="product-card__title">Walker Six</div><div class="product-card__subtitle">Men's Shoes</div><div class="product-price">$110</div></div></figure></div>
++  </div>
++</main>
++</body>
++</html>
 diff --git a/src/browser/tests/snitchmd/freelancer_project.html b/src/browser/tests/snitchmd/freelancer_project.html
 new file mode 100644
 index 0000000000000000000000000000000000000000..4404039e4d5c36a43180823ff5d9483e1301fe7e
@@ -2855,7 +2877,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..edddf12a74025df49998c87ad15c1552
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080b5016537 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..22b766fbde15d84beb5b8e3ba4da29ad7693fcfc 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -2885,7 +2907,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
      dump: dump.Opts,
      dump_mode: ?Config.DumpFormat = null,
      /// Dump only the first match instead of the document.
-@@ -178,10 +184,80 @@ pub const FetchOpts = struct {
+@@ -178,10 +184,82 @@ pub const FetchOpts = struct {
      /// Dump a page's `<link rel="alternate" type="text/markdown">` instead of
      /// converting the page, when that link loads as markdown.
      markdown_alternate: bool = false,
@@ -2918,6 +2940,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
 +    remove: []const [:0]const u8 = &.{},
 +    stylesheets: bool = false,
 +    page_type: ?trafilatura.PageType = null,
++    include_images: bool = false,
 +    /// Markdown fields act on Markdown the server sent and need no DOM, so
 +    /// `any` leaves them out. A rule with any of them is a Markdown rule.
 +    remove_sections: []const []const u8 = &.{},
@@ -2927,7 +2950,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
 +
 +    fn any(self: RuleOpts) bool {
 +        return self.wait_for != null or self.content != null or self.remove.len > 0 or
-+            self.stylesheets or self.page_type != null;
++            self.stylesheets or self.page_type != null or self.include_images;
 +    }
 +
 +    /// Whether the rule has a Markdown field. Only such a rule can ask for
@@ -2948,6 +2971,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
 +    opts.rule.remove = rule.remove;
 +    opts.rule.stylesheets = rule.stylesheets;
 +    opts.rule.page_type = rule.pageType;
++    opts.rule.include_images = rule.includeImages;
 +    opts.rule.remove_sections = rule.removeSections;
 +    opts.rule.remove_ranges = rule.removeRanges;
 +    opts.rule.unwrap = rule.unwrap;
@@ -2966,7 +2990,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
  fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
      return .{
          .reason = .address_bar,
-@@ -190,13 +266,24 @@ fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
+@@ -190,13 +268,24 @@ fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
      };
  }
  
@@ -2997,7 +3021,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
  }
  
  const markdown_accept = "Accept: text/markdown,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7";
-@@ -224,7 +311,29 @@ fn remainingMs(timer: std.Io.Timestamp, budget_ms: u32) u32 {
+@@ -224,7 +313,29 @@ fn remainingMs(timer: std.Io.Timestamp, budget_ms: u32) u32 {
  /// `wait_script` is still unmet (the `wait_until` phase never raises it: when
  /// the budget runs out the page is dumped as-is), or `error.Cancelled` if the
  /// embedder's opt-in `Session.cancel_hook` returned true.
@@ -3027,7 +3051,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
      const notification = try Notification.init(app.allocator);
      defer notification.deinit();
  
-@@ -245,6 +354,12 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -245,6 +356,12 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
      // Stash scripts user want to inject.
      session.inject_scripts = opts.inject_script.items;
  
@@ -3040,7 +3064,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
      // One page per url. `PageHandle.frame()` always re-resolves the live frame,
      // so the handles stay valid across navigate / wait. The Runner's wait paths
      // already operate over every live page in the session.
-@@ -306,6 +421,16 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -306,6 +423,16 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
  
      if (resolveWaitUntil(opts)) |wu| {
          try runner.waitForAll(opts.wait_ms, .{ .until = wu });
@@ -3057,7 +3081,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
      }
  
      // One slot per page; the first failure sticks.
-@@ -340,6 +465,26 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -340,6 +467,26 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
          }
      }
  
@@ -3084,7 +3108,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
      var http_error = false;
      for (pages.items, errors) |page, *err| {
          const frame = page.frame() orelse {
-@@ -351,9 +496,10 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -351,9 +498,10 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
          if (err.* == null) {
              err.* = frame._last_navigate_error;
          }
@@ -3096,7 +3120,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
          if (err.* == null) {
              if (frame._bot_challenge) |challenge| {
                  log.warn(.app, "bot challenge", .{
-@@ -409,6 +555,35 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -409,6 +557,35 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
  /// same cookies, robots and proxy) and swaps it in for the page when it loads
  /// as markdown, marking it in `followed`. Otherwise the page is kept and
  /// converted as usual.
@@ -3132,7 +3156,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
  fn followMarkdownAlternates(session: *Session, pages: []Session.PageHandle, errors: []const ?anyerror, timeout_ms: u32, followed: []bool) !void {
      const arena = session.arena.allocator();
      const alternates = try arena.alloc(?Session.PageHandle, pages.len);
-@@ -521,7 +696,7 @@ const Binary = union(enum) {
+@@ -521,7 +698,7 @@ const Binary = union(enum) {
  };
  
  fn prepareBinary(arena: std.mem.Allocator, frame: *Frame, opts: FetchOpts) !Binary {
@@ -3141,7 +3165,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
      return switch (opts.dump_mode.?) {
          .png => .{ .png = try screenshot.preparePng(arena, state, pngOpts(frame), frame) },
          .pdf => .{ .pdf = try pdf.prepare(arena, state, .{}, frame) },
-@@ -533,11 +708,63 @@ fn pngOpts(frame: *Frame) screenshot.Opts {
+@@ -533,11 +710,63 @@ fn pngOpts(frame: *Frame) screenshot.Opts {
      return .fromViewport(frame.page.getViewport(), true);
  }
  
@@ -3209,7 +3233,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
  }
  
  fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Frame, alternate: bool, writer: *std.Io.Writer) !void {
-@@ -546,10 +773,19 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
+@@ -546,10 +775,21 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
      }
      var arena: std.heap.ArenaAllocator = .init(app.allocator);
      defer arena.deinit();
@@ -3221,6 +3245,8 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
 +        .markdown => {
 +            var extract = opts.extract;
 +            extract.page_type = opts.rule.page_type;
++            // `--include-images` can only turn images on, so it never conflicts with the rule.
++            extract.include_images = extract.include_images or opts.rule.include_images;
 +            extract.remove_sections = opts.rule.remove_sections;
 +            extract.remove_ranges = opts.rule.remove_ranges;
 +            extract.unwrap = opts.rule.unwrap;
@@ -3231,7 +3257,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
          .png => {
              _ = try screenshot.png(arena.allocator(), state, pngOpts(frame), writer, frame);
          },
-@@ -585,6 +821,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
+@@ -585,6 +825,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
  
  // Writes a single page's result object. Framing (the enclosing array and any
  // separators / trailing newline) is the caller's responsibility.
@@ -3254,7 +3280,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
  fn writeJsonEnvelope(writer: *std.Io.Writer, frame: ?*Frame, dump_mode: ?Config.DumpFormat, content: anytype, err: ?anyerror) !void {
      const meta: ?Frame.HttpMetadata = if (frame) |f| f.httpMetadata() else null;
      try std.json.Stringify.value(.{
-@@ -835,16 +1087,24 @@ test "fetch: followMarkdownAlternates swaps in a page's markdown alternate" {
+@@ -835,16 +1091,24 @@ test "fetch: followMarkdownAlternates swaps in a page's markdown alternate" {
      try testing.expectString(@embedFile("browser/tests/markdown_source.txt"), aw.written());
  }
  
@@ -3282,7 +3308,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
      var runner = session.runner(.{});
      try runner.waitForAll(2000, .{ .until = .load });
  
-@@ -854,12 +1114,1414 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -854,12 +1118,1433 @@ test "fetch: a markdown dump asks the server for markdown" {
  
      aw.clearRetainingCapacity();
      try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, not_asked.frame().?, false, &aw.writer);
@@ -4684,10 +4710,29 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080
 +    try testing.expectEqual(null, scripted.rule.wait_for);
 +
 +    var typed: FetchOpts = .{ .dump = .{} };
-+    applySiteRule(&typed, &.{ .host = "e.com", .path = "/", .stylesheets = true, .pageType = .article });
++    applySiteRule(&typed, &.{ .host = "e.com", .path = "/", .stylesheets = true, .pageType = .article, .includeImages = true });
 +    try testing.expect(typed.rule.stylesheets);
 +    try testing.expectEqual(.article, typed.rule.page_type.?);
++    try testing.expect(typed.rule.include_images);
 +    try testing.expect(!acceptsMarkdown(.{ .dump = .{}, .dump_mode = .markdown, .rule = typed.rule }));
++}
++
++test "fetch: a rule's includeImages keeps the text of <figure> cards" {
++    var page = try testing.pageTest("snitchmd/figure_cards.html", .{});
++    defer page.close();
++    const frame = page.frame().?;
++
++    var aw: std.Io.Writer.Allocating = .init(testing.arena_allocator);
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, frame, false, &aw.writer);
++    // Without it rs-trafilatura drops the figures, and only its plain-text
++    // fallback has the cards: one line, no links.
++    try testing.expect(std.mem.find(u8, aw.written(), "](https://e.com/t/") == null);
++
++    aw.clearRetainingCapacity();
++    try dumpContent(testing.test_app, .markdown, .{ .dump = .{}, .rule = .{ .include_images = true } }, frame, false, &aw.writer);
++    for ([_][]const u8{ "[Runner One](https://e.com/t/runner-one)", "$120", "[Walker Six](https://e.com/t/walker-six)", "$110" }) |part| {
++        try testing.expect(std.mem.find(u8, aw.written(), part) != null);
++    }
 +}
 +
 +test "fetch: a rule's stylesheets load unless --load-resources is given" {
@@ -9636,10 +9681,10 @@ index 0000000000000000000000000000000000000000..f146d0a24cff830a1385f352c229f423
 +}
 diff --git a/src/site_rules.zig b/src/site_rules.zig
 new file mode 100644
-index 0000000000000000000000000000000000000000..9d2b192544f3f76e96b965ce23978185d3feef70
+index 0000000000000000000000000000000000000000..d1b6bfd31c3a4efaa7f9c5c86b5faeda3980f0f8
 --- /dev/null
 +++ b/src/site_rules.zig
-@@ -0,0 +1,642 @@
+@@ -0,0 +1,653 @@
 +// snitchmd: per-site extraction rules. `rules.json` in the snitchmd repository
 +// lists rules matched by URL host and path; each can wait for content, pick the
 +// subtree to extract and drop elements before Markdown extraction. snitchmd
@@ -9691,6 +9736,10 @@ index 0000000000000000000000000000000000000000..9d2b192544f3f76e96b965ce23978185
 +    stylesheets: bool = false,
 +    /// rs-trafilatura's extraction profile, instead of its classifier's guess.
 +    pageType: ?trafilatura.PageType = null,
++    /// Extracts as `--include-images` does: rs-trafilatura then keeps
++    /// `<figure>` elements with their text, which some sites wrap each list
++    /// item in.
++    includeImages: bool = false,
 +    /// ATX heading lines (`## Title`) whose sections are cut from Markdown the
 +    /// server sent itself. It does not need the DOM and makes the rule a
 +    /// Markdown rule: without DOM fields the page request asks for Markdown.
@@ -9999,15 +10048,17 @@ index 0000000000000000000000000000000000000000..9d2b192544f3f76e96b965ce23978185
 +    try testing.expect(std.meta.isError(parse(a, "{\"rules\": [{\"host\": 1, \"path\": \"/\"}]}")));
 +}
 +
-+test "site_rules: parse reads stylesheets and a known pageType only" {
++test "site_rules: parse reads stylesheets, includeImages and a known pageType only" {
 +    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
 +    defer arena.deinit();
 +    const a = arena.allocator();
 +
-+    const rules = try parse(a, "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"stylesheets\": true, \"pageType\": \"article\"}, {\"host\": \"f.com\", \"path\": \"/\"}]}");
++    const rules = try parse(a, "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"stylesheets\": true, \"includeImages\": true, \"pageType\": \"article\"}, {\"host\": \"f.com\", \"path\": \"/\"}]}");
 +    try testing.expect(rules.rules[0].stylesheets);
++    try testing.expect(rules.rules[0].includeImages);
 +    try testing.expectEqual(.article, rules.rules[0].pageType.?);
 +    try testing.expect(!rules.rules[1].stylesheets);
++    try testing.expect(!rules.rules[1].includeImages);
 +    try testing.expectEqual(null, rules.rules[1].pageType);
 +
 +    try testing.expect(std.meta.isError(parse(a, "{\"rules\": [{\"host\": \"e.com\", \"path\": \"/\", \"pageType\": \"blog\"}]}")));
@@ -10236,6 +10287,11 @@ index 0000000000000000000000000000000000000000..9d2b192544f3f76e96b965ce23978185
 +    }
 +    try testing.expectEqual(null, match(rules, "https://shopify.dev/docs/apps/build/product-merchandising/bundles"));
 +    try testing.expectEqual(null, match(rules, "https://community.shopify.dev/t/bundle-products/15162"));
++
++    // Nike: catalog pages keep their <figure> product cards; product pages
++    // stay unmatched.
++    try testing.expect(match(rules, "https://www.nike.com/w/mens-shoes-nik1zy7ok").?.includeImages);
++    try testing.expectEqual(null, match(rules, "https://www.nike.com/t/acg-pegasus-trail-gore-tex-mens-waterproof-trail-running-shoes-T29yijhw/IQ1084-001"));
 +}
 +
 +test "site_rules: own rules win over downloaded ones and change the digest" {
