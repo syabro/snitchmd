@@ -353,6 +353,39 @@ fetch_with_rules() {
   [[ "$output" == *"About this item"* ]]
 }
 
+@test "amazon search returns the product results without filters and popovers (WAF)" {
+  [ "${RUN_PROTECTED:-}" = "1" ] || skip "set RUN_PROTECTED=1 to run WAF/DataDome tests"
+  fetch_with_rules "https://www.amazon.com/s?k=mechanical+keyboard"
+  # Each result: title linked to its product page, rating, price linked to the same page.
+  titles="$(grep -cE '^\[## .*$' <<<"$output" || true)"
+  products="$({ grep -oE '\]\(/[^)]*/dp/[A-Z0-9]{10}/' <<<"$output" || true; } | sort -u | wc -l)"
+  ratings="$(grep -cxE '[1-5]\.[0-9]' <<<"$output" || true)"
+  prices="$(grep -cE '^\[[^]]*[0-9]\.[0-9]{2}[^]]*\]\(/' <<<"$output" || true)"
+  [ "$titles" -ge 10 ]
+  [ "$products" -ge 10 ]
+  [ "$ratings" -ge 10 ]
+  [ "$prices" -ge 10 ]
+  for chrome in "javascript:" "Price, product page" "Global Recycled Standard" "Products highlighted as" "Related searches" "Need help?" "/sspa/" "#s-skipLink"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
+  [ "$(grep -c '](/s?k=' <<<"$output" || true)" -eq 0 ]
+}
+
+@test "trustpilot company page returns the review list" {
+  fetch_with_rules "https://www.trustpilot.com/review/www.amazon.com"
+  # One review per line: reviewer, country, their review count, then title, text and date.
+  reviews="$(grep -cE '•[0-9,]+ reviews?' <<<"$output" || true)"
+  [ "$reviews" -ge 15 ]
+  dates="$(grep -cE '(January|February|March|April|May|June|July|August|September|October|November|December) [0-9]{1,2}, 20[0-9]{2}' <<<"$output" || true)"
+  [ "$dates" -ge 15 ]
+  # The title and text make each line long; header and footer alone are short.
+  long="$(grep -cE '^.{150,}$' <<<"$output" || true)"
+  [ "$long" -ge 15 ]
+  for chrome in "Write a review" "How Trustpilot labels reviews" "UsefulShare" "Most recent"; do
+    [[ "$output" != *"$chrome"* ]]
+  done
+}
+
 @test "goodreads book page returns title, author, and synopsis (WAF)" {
   [ "${RUN_PROTECTED:-}" = "1" ] || skip "set RUN_PROTECTED=1 to run WAF/DataDome tests"
   fetch_with_rules "https://www.goodreads.com/book/show/5470.1984"

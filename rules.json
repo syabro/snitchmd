@@ -58,6 +58,38 @@
       "content": "#centerCol"
     },
     {
+      "host": "amazon.com",
+      "path": "/s/",
+      "exactPath": true,
+      "content": "#search",
+      "remove": [
+        ".s-main-slot > :not([data-component-type=\"s-search-result\"]), .s-main-slot > .AdHolder",
+        "#s-refinements",
+        "a[href^=\"#s-skipLink\"]",
+        "[id^=\"pc-side-sheet-\"]",
+        "[data-cy=\"s-pc-faceout-badge\"]",
+        ".a-popover-preload",
+        "#price-link",
+        ".a-price > [aria-hidden=\"true\"]",
+        "[aria-hidden^=\"List: \"]",
+        "[data-cy=\"reviews-block\"] .a-popover-trigger",
+        ".s-coupon-clipped"
+      ]
+    },
+    {
+      "host": "trustpilot.com",
+      "path": "/review/*/",
+      "exactPath": true,
+      "content": "div:has(> section[class*=\"reviewListContainer\"])",
+      "pageType": "listing",
+      "remove": [
+        "section[class*=\"filterSection\"]",
+        "section[class*=\"BannerAlert\"]",
+        "article [class*=\"CDS_Avatar_avatar\"]",
+        "article [class*=\"actionsWrapper\"]"
+      ]
+    },
+    {
       "host": "facebook.com",
       "path": "/*/posts/",
       "remove": ["[aria-label*=\"Related reels\"]"]
