@@ -5,6 +5,33 @@ All notable changes to snitchmd are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] — 2026-12-08
+
+### Added
+
+- A page blocked as Safari (403, 429 or a recognised bot check) is fetched again as a Slack and
+  then an iMessage link preview, and the first answer with content is returned. glassdoor.com,
+  ebay.com, yelp.com and redfin.com now return their pages. `--no-preview-retry` turns it off.
+- Anubis proof-of-work pages are recognised and waited out like other bot challenges, and they
+  may run their Web Worker without `--load-resources worker`. A page that does not pass within
+  `--wait-ms` exits 1.
+- Site rules for 25 more sites, among them Amazon search, Trustpilot reviews, nike.com catalogs,
+  delta.com flight deals, X profiles, Upwork, Capterra, Apify, Shopify, G2 documentation,
+  Cloudflare docs and Discourse.
+- Rule fields `content`, `exactPath`, `pageType`, `stylesheets`, `includeImages` and, for pages
+  served as Markdown, `removeSections`, `removeRanges`, `unwrap` and `plainMarkdown`.
+
+### Changed
+
+- `snitchmd URL` asks the server for Markdown only on pages under a rule that works on served
+  Markdown. Every other page request carries Safari's `Accept`, so sites that reject a
+  non-browser `Accept` (fiverr.com) answer with the page.
+
+### Fixed
+
+- The page request carries Safari's `Priority` header and encoding order and no `Sec-Fetch-User`,
+  matching a real Safari navigation.
+
 ## [2.4.1] — 2026-12-01
 
 ### Fixed
