@@ -133,7 +133,7 @@ Reddit renders its ads. The cache key includes a digest of the rules file, so a 
 invalidates cached results.
 
 Rule fields: `host`, `path`, `exactPath`, `waitFor` (`selector`, `minCount`), `content`, `remove`,
-`stylesheets`, `pageType`, `removeSections`, `removeRanges`, `unwrap` and `plainMarkdown`. `path` matches by prefix: `/r/*/` also matches
+`stylesheets`, `pageType`, `includeImages`, `removeSections`, `removeRanges`, `unwrap` and `plainMarkdown`. `path` matches by prefix: `/r/*/` also matches
 `/r/x/comments/…`. `exactPath: true` makes the path match only with exactly the pattern's segments,
 so `/*/*/` matches `/author/actor` and not `/author/actor/api`. `removeSections` lists ATX heading
 lines (`## Title`); from Markdown the server sent itself it cuts each section from that heading to
@@ -168,7 +168,10 @@ CSS shows with its line breaks (`white-space: pre-line`) reaches the extractor a
 over it. `pageType` (`article`, `forum`, `product`, `collection`, `listing`, `documentation`,
 `service`) replaces rs-trafilatura's page classifier: on Datarade product pages it guesses
 `product`, and that profile extracts `.product-content`, a column without the page's H1. An
-unknown `pageType` value makes the file invalid. Older binaries ignore the fields they do not
+unknown `pageType` value makes the file invalid. `includeImages: true` extracts the matching
+pages as `--include-images` does. rs-trafilatura drops every `<figure>` with its text unless
+images are on, and nike.com wraps each product card of its catalog in one. The field only turns
+images on, so the command line has nothing to override. Older binaries ignore the fields they do not
 know; a rule left with no known field changes nothing for them.
 
 ## Findings
@@ -431,24 +434,28 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
     each review as one run-together line (reviewer, country, review count, time, title, text,
     date), leaves out star ratings (they are images) and skips reviews of a few words: 19 of 20
     on the check run.
+  - nike.com catalog pages (`/w/`): each product card is wrapped in `<figure>`, which
+    rs-trafilatura drops unless images are on. The rule's new field `includeImages` turns them
+    on, as `--include-images` does. The page returns the product cards (name linked to the
+    product page, badge, subtitle, current and original price, discount), about 71 KB, with no
+    image references and without the error block "We had an issue with your request". On the
+    check run 432 cards, 240 distinct products: the page's own grid repeats products. The H1
+    stays out: it is in a `<header>` outside `article`/`main`. Product pages (`/t/`) are not
+    matched and come out byte for byte as before.
 
-  **Not solved by rules: nike.com, subito.it and idealista.it.**
+  **Not solved by rules: subito.it and idealista.it.**
   On each of them the list or the page heading sits in markup that rs-trafilatura drops whatever
   the rule names as content. A rule can only pick and remove elements.
 
   - idealista.it: the provinces with their ad counts are a `<nav>`. rs-trafilatura drops `nav`
     even as the content root. The rest of the block is filter links.
-  - nike.com: the H1 is in a `<header>` outside `article`/`main`. Each product card is wrapped
-    in `<figure>`. The main extraction drops both. With content `#Wall` only rs-trafilatura's
-    plain-text fallback returns the grid, as one line of names and prices without links.
   - subito.it: the ads and their prices come back without a rule, without the H1 and the result
     counter (`p.total-ads`). `pageType: product` brings the H1 back together with the related
     searches and the category tree, never the counter. The filters are `<label>` elements,
     which are dropped.
 
-  Open question for the owner. Does this task take extraction changes for these three (keeping
-  `nav`, `figure` and `label` text, a header outside `main`), or do they become tasks of their
-  own?
+  Open question for the owner. Does this task take extraction changes for these two (keeping
+  `nav` and `label` text, a header outside `main`), or do they become tasks of their own?
 
 - [x] DSG-042 Retry a blocked page as a link-preview bot		#fingerprint
   Sites that block the Safari request but serve link previews return their page.
