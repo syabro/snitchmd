@@ -380,50 +380,58 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   loaded in full: `--dump markdown_full` has the content. Each site gets its own rule in
   `rules.json` that names the list area with `content` and cuts the noise with `remove`.
 
-  - https://www.idealista.it/ — lacks "appartamenti"
-  - https://www.nike.com/w/mens-shoes-nik1zy7ok — lacks "Sneakers"
-  - https://www.delta.com/us/en/flight-deals/overview — lacks "Flight Deals"
-  - https://www.subito.it/annunci-italia/vendita/usato/?q=caldaia — lacks "annunci"
-  - https://www.trustpilot.com/review/www.amazon.com — lacks "TrustScore"
-  - https://www.amazon.com/s?k=mechanical+keyboard — lacks "results for"
+  - https://www.idealista.it/ — provinces with their ad counts
+  - https://www.nike.com/w/mens-shoes-nik1zy7ok — the H1 and the product grid
+  - https://www.delta.com/us/en/flight-deals/overview — the deal cards and destinations
+  - https://www.subito.it/annunci-italia/vendita/usato/?q=caldaia — the H1, result counter and ads
+  - https://www.trustpilot.com/review/www.amazon.com — the reviews
+  - https://www.amazon.com/s?k=mechanical+keyboard — the product results
 
-  User decision: solve with per-site rules only. No change to the extraction code, no
-  whole-page fallback, no thresholds.
+  User decisions: solve with per-site rules only. No change to the extraction code, no
+  whole-page fallback, no thresholds. The benchmark phrase is not a requirement. A page passes
+  when it returns its real list.
 
   DoD:
-  - each page above returns its phrase from `snitchmd URL` with no extra options
+  - each page above returns its list from `snitchmd URL` with no extra options
   - each rule has a live test in `tests/rules.bats`
   - `just test-rules` passes
 
-  **delta.com passes.**
-  A rule for `/us/en/flight-deals/overview` takes `main` and drops everything from the first
-  call-to-action block on: promos and Terms & Conditions. The page returns the H1, the six deal
-  cards and the region and city lists. Each deal card is a link around an H3, so it comes out
-  as `[### Title\n\n](/url)`.
+  **Implemented:**
+  - delta.com `/us/en/flight-deals/overview`: the rule takes `main` and drops everything from
+    the first call-to-action block on (promos, Terms & Conditions). The page returns the H1, the
+    six deal cards and the region and city lists. Each deal card is a link around an H3, so it
+    comes out as `[### Title\n\n](/url)`.
+  - amazon.com search (`/s`): the rule takes `#search` and keeps only the organic results of
+    the result list. It drops sponsored results, the filter sidebar, related searches and help,
+    the sustainability and badge popovers, skip links, and the screen-reader and duplicate
+    price, coupon and rating text. The page returns 16 results with title and product link, rating, rating count, price
+    and delivery, about 29 KB. Two thirds of that is Amazon's tracking query in each link, which
+    no rule field can shorten.
+  - trustpilot.com company pages (`/review/<domain>`): the rule takes the parent of the review
+    list with `pageType: listing` and drops the filters, banner, avatars and Useful/Share
+    buttons. The page returns the reviews, about 14 KB. rs-trafilatura picks one `<article>` as
+    the main content, so the list comes from its repeated-items fallback. That fallback writes
+    each review as one run-together line (reviewer, country, review count, time, title, text,
+    date), leaves out star ratings (they are images) and skips reviews of a few words: 19 of 20
+    on the check run.
 
-  **The other five need more than a rule.**
-  On each of them the phrase sits in markup that rs-trafilatura drops whatever the rule names as
-  content. On idealista.it and nike.com the list does too. A rule can only pick and remove
-  elements.
+  **Not solved by rules: nike.com, subito.it and idealista.it.**
+  On each of them the list or the page heading sits in markup that rs-trafilatura drops whatever
+  the rule names as content. A rule can only pick and remove elements.
 
   - idealista.it: the provinces with their ad counts are a `<nav>`. rs-trafilatura drops `nav`
     even as the content root. The rest of the block is filter links.
   - nike.com: the H1 is in a `<header>` outside `article`/`main`. Each product card is wrapped
     in `<figure>`. The main extraction drops both. With content `#Wall` only rs-trafilatura's
     plain-text fallback returns the grid, as one line of names and prices without links.
-  - subito.it: "annunci" is in a filter `<label>`, which is dropped. The result counter is
-    dropped too. The ads and their prices come back without a rule.
-  - trustpilot.com: "TrustScore" is in a `<button>` and in the sidebar's "We advocate against
-    bias" text. Both are dropped. Content on the parent of `section[class*="reviewListContainer"]`
-    with `pageType: listing` and the filter and banner sections removed returns the 20 reviews,
-    each on one line and without star ratings.
-  - amazon.com: "results for" is an `<h2>` inside the `<h1>`, inside a block whose class
-    contains `widget`. Content `#search` returns the 16 results, without the phrase. With the
-    `widget` class renamed in a copy of the page the `<h1>` still comes out empty.
+  - subito.it: the ads and their prices come back without a rule, without the H1 and the result
+    counter (`p.total-ads`). `pageType: product` brings the H1 back together with the related
+    searches and the category tree, never the counter. The filters are `<label>` elements,
+    which are dropped.
 
-  Open question for the owner. Does this task take extraction changes for these five (keeping
-  `nav`, `figure`, `label` and `button` text, a header outside `main`, the `widget` class and a
-  heading nested in a heading), or do they become tasks of their own?
+  Open question for the owner. Does this task take extraction changes for these three (keeping
+  `nav`, `figure` and `label` text, a header outside `main`), or do they become tasks of their
+  own?
 
 - [ ] DSG-042 Retry a blocked page as a link-preview bot		#fingerprint
   Sites that block the Safari request but serve link previews return their page.
