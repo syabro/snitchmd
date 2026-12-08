@@ -106,6 +106,23 @@ Anubis answers 200 and runs its proof of work in a Web Worker. Without `--load-r
 Anubis page loads its dedicated workers (`new Worker`). An explicit `--load-resources` without
 `worker` keeps them off. If the challenge remains after `--wait-ms`, fetch exits 1.
 
+### Retry a blocked page as a link preview
+
+When `snitchmd URL` ends on a block (a challenge that did not pass, or a 403 or 429), it fetches
+the URL again in a fresh session as Slack's link preview
+(`Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)`), then as iMessage's
+(`… Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0`). The first attempt that
+ends without an error is the result. Only the User-Agent is swapped: TLS, HTTP/2 and the Safari
+headers stay. Slack's agent has no `Mozilla`, so Lightpanda treats it as a non-browser: the
+request carries Lightpanda's `Sec-Ch-Ua` headers, and `safari.js` and `style-index.js` are not
+injected. A preview bot runs no challenge, so a block in a retry is not waited out. When both
+retries fail, the exit code is the Safari attempt's. A page that is not blocked is requested once.
+`--no-preview-retry` turns the retry off. MCP, `serve` and fetches of several URLs do not retry.
+
+The sites answer these bots with the HTML they render for crawlers, which can differ from what a
+browser gets. After a successful retry stderr still shows the Safari attempt's error (`page http
+error` or `page failed`) above the summary line, with exit code 0.
+
 ### Site rules as data, not code
 
 Site-specific fixes (a wait for lazily loaded content, clutter to drop) live in `rules.json`, which
@@ -433,7 +450,7 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   `nav`, `figure` and `label` text, a header outside `main`), or do they become tasks of their
   own?
 
-- [ ] DSG-042 Retry a blocked page as a link-preview bot		#fingerprint
+- [x] DSG-042 Retry a blocked page as a link-preview bot		#fingerprint
   Sites that block the Safari request but serve link previews return their page.
 
   glassdoor.com, adidas.com, ebay.com, yelp.com, redfin.com, expedia.com and nytimes.com block a
@@ -450,3 +467,18 @@ Results on the test sites from [sites.md](sites.md), one home IP. snitchmd 2.1 r
   - at least five of the seven sites above return their content from `snitchmd URL`
   - an option turns the retry off
   - `docs/design.md` describes the retry
+
+  **Implemented:**
+  - `snitchmd URL` that ends blocked (a challenge that did not pass, 403 or 429) is fetched again
+    as Slack's and then iMessage's link preview. `--no-preview-retry` turns it off. A page that is
+    not blocked is still requested once.
+  - On 2026-12-08 six of the seven sites return their real page. glassdoor.com, redfin.com and
+    nytimes.com (403 to Safari that day) pass as Slack, ebay.com and yelp.com as iMessage.
+    expedia.com answered Safari directly. The previews are server-rendered pages with the content
+    (company profile, search results, listings, articles), not thin stubs.
+  - adidas.com is not solved. It answers Safari with Akamai's 200 bot-check page, which is not
+    one of snitchmd's block signals, so no retry runs.
+  - realestate.com.au (Kasada) now returns only its title, the preview's thin stub, instead of
+    exit 2.
+  - A blocked page costs the Safari attempt's challenge wait (up to 30 s) plus the retries:
+    34–40 s on the sites above.

@@ -44,7 +44,7 @@ index ec08091d2d4c4c990b792c5eb8c9e3fc9e7529fb..81b8b2168784abcdbea5e834a4f3a8d3
              .url = "https://sqlite.org/2026/sqlite-amalgamation-3530200.zip",
              .hash = "N-V-__8AALc_rgC04POe18O0LKFRm4ouQpLtL3riscEmWp-Q",
 diff --git a/src/Config.zig b/src/Config.zig
-index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f187b4228d 100644
+index 7368bdc92bff69b76e61bd616a68504eac8c16cc..3577509c719e750bb00865bd0bffebb9a2723f6d 100644
 --- a/src/Config.zig
 +++ b/src/Config.zig
 @@ -417,6 +417,18 @@ fn waitScriptFileValidator(allocator: Allocator, args: *std.process.Args.Iterato
@@ -91,7 +91,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
              .{
                  .name = "inject_script",
                  .type = []const u8,
-@@ -490,6 +511,12 @@ pub const Commands = cli.Builder(.{
+@@ -490,6 +511,13 @@ pub const Commands = cli.Builder(.{
              .{ .name = "terminate_ms", .type = ?u32 },
              .{ .name = "json", .type = bool },
              .{ .name = "metrics", .type = bool },
@@ -100,11 +100,12 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
 +            .{ .name = "favor_precision", .type = bool },
 +            .{ .name = "favor_recall", .type = bool },
 +            .{ .name = "no_cache", .type = bool },
++            .{ .name = "no_preview_retry", .type = bool },
 +            .{ .name = "html_output", .type = ?[]const u8, .path = true },
          },
          .shared_options = CommonOptions,
      },
-@@ -538,6 +565,8 @@ pub const Commands = cli.Builder(.{
+@@ -538,6 +566,8 @@ pub const Commands = cli.Builder(.{
      .{ .name = "version", .options = .{
          .{ .name = "check", .type = bool },
      } },
@@ -113,7 +114,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
      .{
          .name = "completion",
          .positional = .{ .name = "shell", .type = ?Shell },
-@@ -617,7 +646,7 @@ pub fn tlsVerifyHost(self: *const Config) bool {
+@@ -617,7 +647,7 @@ pub fn tlsVerifyHost(self: *const Config) bool {
      return switch (self.mode) {
          inline .serve, .fetch, .mcp, .agent => |opts| !opts.insecure_disable_tls_host_verification,
          // `version --check` talks to the release endpoint; always verify.
@@ -122,7 +123,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
          else => unreachable,
      };
  }
-@@ -716,7 +745,7 @@ pub fn v8MaxHeapMb(self: *const Config) ?u32 {
+@@ -716,7 +746,7 @@ pub fn v8MaxHeapMb(self: *const Config) ?u32 {
  pub fn httpProxy(self: *const Config) ?[:0]const u8 {
      return switch (self.mode) {
          inline .serve, .fetch, .mcp, .agent => |opts| opts.http_proxy,
@@ -131,7 +132,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
          else => unreachable,
      };
  }
-@@ -769,7 +798,7 @@ pub fn httpNavBurst(self: *const Config) u32 {
+@@ -769,7 +799,7 @@ pub fn httpNavBurst(self: *const Config) u32 {
  pub fn httpConnectTimeout(self: *const Config) u31 {
      return switch (self.mode) {
          inline .serve, .fetch, .mcp, .agent => |opts| opts.http_connect_timeout orelse 8000,
@@ -140,7 +141,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
          else => unreachable,
      };
  }
-@@ -777,7 +806,7 @@ pub fn httpConnectTimeout(self: *const Config) u31 {
+@@ -777,7 +807,7 @@ pub fn httpConnectTimeout(self: *const Config) u31 {
  pub fn httpTimeout(self: *const Config) u31 {
      return switch (self.mode) {
          inline .serve, .fetch, .mcp, .agent => |opts| opts.http_timeout orelse 15000,
@@ -149,7 +150,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
          else => unreachable,
      };
  }
-@@ -1102,6 +1131,7 @@ pub const DumpFormat = enum {
+@@ -1102,6 +1132,7 @@ pub const DumpFormat = enum {
      semantic_tree,
      semantic_tree_text,
      structured_data,
@@ -157,7 +158,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
  };
  
  pub const Shell = enum { bash, fish, zsh };
-@@ -1279,7 +1309,7 @@ pub fn printUsageAndExit(self: *const Config, allocator: Allocator, help_for: Ru
+@@ -1279,7 +1310,7 @@ pub fn printUsageAndExit(self: *const Config, allocator: Allocator, help_for: Ru
              , .{ @field(Help, @tagName(tag)), Help.common_options });
              break :text try allocator.print(template, .{ exec_name, info_or_warn, pretty_or_logfmt });
          },
@@ -166,7 +167,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
              const template = @field(Help, @tagName(tag)) ++ "\n";
              break :text try allocator.print(template, .{exec_name});
          },
-@@ -1351,6 +1381,9 @@ fn printPaged(allocator: Allocator, text: []const u8) void {
+@@ -1351,6 +1382,9 @@ fn printPaged(allocator: Allocator, text: []const u8) void {
      }
  }
  
@@ -176,7 +177,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
  pub fn parseArgs(allocator: Allocator, proc_args: std.process.Args) !Config {
      const exec_name, var command = try Commands.parse(allocator, proc_args);
      const invoked = std.meta.activeTag(command);
-@@ -1393,6 +1426,24 @@ pub fn parseArgs(allocator: Allocator, proc_args: std.process.Args) !Config {
+@@ -1393,6 +1427,24 @@ pub fn parseArgs(allocator: Allocator, proc_args: std.process.Args) !Config {
          return error.MissingArgument;
      }
  
@@ -201,7 +202,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
      // Agent mode quiets page-driven `console.error` noise unless
      // verbosity=high. Depends on --verbosity/--task, so it can only be
      // resolved after the options are parsed; an explicit --log-level wins.
-@@ -1474,13 +1525,6 @@ test "Config: advertiseHost preserves concrete host when not a wildcard" {
+@@ -1474,13 +1526,6 @@ test "Config: advertiseHost preserves concrete host when not a wildcard" {
      try std.testing.expectEqualStrings("127.0.0.1", config.advertiseHost());
  }
  
@@ -215,7 +216,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
  test "Config: parseArgs --http-version" {
      // parseArgs allocations live for the process; an arena stands in for main's.
      var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-@@ -1639,6 +1683,19 @@ test "Config: parseArgs tells a url from a misspelt command" {
+@@ -1639,6 +1684,19 @@ test "Config: parseArgs tells a url from a misspelt command" {
      }
  }
  
@@ -235,7 +236,7 @@ index 7368bdc92bff69b76e61bd616a68504eac8c16cc..7d664f2e4829ac6c4ec66ee67e6022f1
  test "Config: validateUserAgent" {
      try validateUserAgent("Lightpanda/1.0");
      try std.testing.expectError(error.Reserved, validateUserAgent("mozilla/1.0"));
-@@ -1849,8 +1906,10 @@ fn accumulateValidator(allocator: Allocator, args: *std.process.Args.Iterator, f
+@@ -1849,8 +1907,10 @@ fn accumulateValidator(allocator: Allocator, args: *std.process.Args.Iterator, f
  
  fn userAgentValidator(allocator: Allocator, args: *std.process.Args.Iterator, ua: *?[]const u8) !void {
      const str = args.next() orelse return error.MissingArgument;
@@ -2650,10 +2651,10 @@ index fa5cb9db7319b84521ebdc942608b8dd49ecc37a..004c6ad738368e71b66a11078d1244ec
      {"name":"clickNode","description":"Clicks an element the way a user does: the pointer moves over it, then the pointer and mouse down, up and click events fire as trusted events, focus moves as on a real mousedown, and the click's default action runs, such as following a link, submitting a form or toggling a checkbox. A disabled control gets the pointer events only. Returns once the events are dispatched, without waiting for a navigation the click starts. Errors with InvalidNodeId when the node is unknown, and InvalidParam when no id is given or the node is not an element.","parameters":[{"name":"backendNodeId","description":"The element to click.","optional":true,"type":"integer"},{"name":"nodeId","description":"Same as backendNodeId, which it overrides when both are given.","optional":true,"type":"integer"}]},
      {"name":"fillNode","description":"Replaces the value of an <input>, <textarea> or <select> the way a user does. The element takes focus first. In a text control (text, email, number, <textarea>, and the like), the current text is selected and the new text typed over it: beforeinput, textInput and input fire as trusted events, then change. A control without a text cursor (date, color, range, and the like) takes the value whole, then input and change fire. A <select> picks the first option whose value is text, or none when no option matches, then input and change fire. Errors with InvalidNodeId when the node is unknown, with InvalidParam when no id is given or the element is not one of these, is a checkbox or radio, or is a disabled or read-only input or textarea, and with InternalError when a page script cancels the edit.","parameters":[{"name":"backendNodeId","description":"The element to fill.","optional":true,"type":"integer"},{"name":"nodeId","description":"Same as backendNodeId, which it overrides when both are given.","optional":true,"type":"integer"},{"name":"text","description":"The new value. For a <select>, the value of the option to pick.","type":"string"}]},
 diff --git a/src/help.zon b/src/help.zon
-index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c707d8edd 100644
+index 1ba73157aac2fc060431a9587daa4c77b528e9f4..edddf12a74025df49998c87ad15c15528facb22d 100644
 --- a/src/help.zon
 +++ b/src/help.zon
-@@ -1,19 +1,37 @@
+@@ -1,19 +1,38 @@
  .{
      //                                                                     MAX_HELP_LEN|
      .general =
@@ -2667,6 +2668,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
 +    \\                                   quality, chars, markdown}}
 +    \\  --no-cache                       Fetches again instead of answering from disk cache
 +    \\  --html-output FILE               Also saves the rendered HTML
++    \\  --no-preview-retry               Skips retrying a blocked page as a link preview
 +    \\  --include-images                 Keeps image references
 +    \\  --favor-precision                Cuts more boilerplate
 +    \\  --favor-recall                   Keeps more content
@@ -2695,7 +2697,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      ,
      .serve =
      \\usage: {0s} serve [OPTIONS] [COMMON_OPTIONS]
-@@ -101,16 +119,27 @@
+@@ -101,16 +120,27 @@
      \\          Defaults to no cookie saving.
      \\  --dump <DUMP>
      \\          Dumps the document to stdout.
@@ -2730,7 +2732,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      \\              pdf                Text-only rendering of the page as a
      \\                                 PDF file (base64 with --json).
      \\              png                Text-only rendering of the page as a
-@@ -131,6 +160,16 @@
+@@ -131,6 +161,16 @@
      \\          The dump is still written. Navigation and wait failures exit
      \\          with code 1 regardless of this flag.
      \\          Defaults to false.
@@ -2747,7 +2749,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      \\  --inject-script <EXPR>
      \\          JavaScript to execute as the document's <head> is parsed, before any
      \\          other scripts in the page run. Can be passed multiple times; scripts
-@@ -146,6 +185,9 @@
+@@ -146,6 +186,9 @@
      \\          "error" field: null, or the name of the navigation, wait or
      \\          dump failure for that URL. One failed URL does not stop the
      \\          others; the process exits 1 if any URL failed.
@@ -2757,7 +2759,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      \\  --markdown-alternate
      \\          With --dump markdown, when a page links a markdown version of
      \\          itself (<link rel="alternate" type="text/markdown">), dump that
-@@ -156,10 +198,22 @@
+@@ -156,10 +199,26 @@
      \\          .md files that way). The alternate's URL is logged; with
      \\          --json, "url" is where the markdown came from. The alternate
      \\          loads within what is left of --wait-ms. Defaults to false.
@@ -2767,6 +2769,10 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
 +    \\          $XDG_CACHE_HOME/snitchmd, else ~/.cache/snitchmd, keyed by the
 +    \\          URL and every option except --json, --no-cache, --html-output and
 +    \\          --dump-max-bytes.
++    \\  --no-preview-retry
++    \\          Markdown dump of one URL: when the page ends blocked (a bot
++    \\          challenge, 403 or 429), do not fetch it again as the Slack and
++    \\          iMessage link-preview bots. Defaults to false.
      \\  --metrics
      \\          Write metrics (Prometheus text format) to stdout on exit, after
      \\          any --dump output.
@@ -2780,7 +2786,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      \\  --strip-mode <STRIP>
      \\          Tag group to remove from dump. Can be passed multiple times.
      \\          Defaults to stripping nothing.
-@@ -183,7 +237,7 @@
+@@ -183,7 +242,7 @@
      \\          Defaults to no terminate.
      \\  --wait-ms <INT>
      \\          Wait time in milliseconds. Supersedes all other --wait parameters.
@@ -2789,7 +2795,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      \\  --wait-script <EXPR>
      \\          Wait for a JavaScript expression to return truthy. Checked after
      \\          --wait-until condition is met.
-@@ -209,10 +263,8 @@
+@@ -209,10 +268,8 @@
      \\                                started, ignoring intervals, long timeouts,
      \\                                idle callbacks and WebSocket traffic.
      \\                                Resolves at load when load started nothing.
@@ -2802,7 +2808,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      \\  --with-base
      \\          Add a <base> tag in dump.
      \\          Defaults to false.
-@@ -437,9 +489,20 @@
+@@ -437,9 +494,20 @@
      \\
      \\options:
      \\  --check
@@ -2826,7 +2832,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      ,
      .completion =
      \\usage: {0s} completion <bash | fish | zsh>
-@@ -629,7 +692,7 @@
+@@ -629,7 +697,7 @@
      \\          Allowed values: "pretty", "logfmt".
      \\  --log-level <LEVEL>
      \\          The log level.
@@ -2835,7 +2841,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      \\          Allowed values: "debug", "info", "warn", "error", "fatal".
      \\  --obey-robots
      \\          Fetches and obeys robots.txt of the target page.
-@@ -649,9 +712,9 @@
+@@ -649,9 +717,9 @@
      \\          Time zone used by Date and Intl, e.g. Europe/Paris or UTC.
      \\          Defaults to the host time zone.
      \\  --user-agent <STRING>
@@ -2849,7 +2855,7 @@ index 1ba73157aac2fc060431a9587daa4c77b528e9f4..1509a92d23e22ea6eb3816fb824ab13c
      \\          Suffix appended to the Lightpanda/X.Y User-Agent.
      \\  --v8-flags-unsafe <FLAGS>
 diff --git a/src/lightpanda.zig b/src/lightpanda.zig
-index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363dace624c2 100644
+index 5dfe5aa7084c74884fda8263fb6d724e188fad82..f3117da4fdaf1e8f8c4c25f72c56a080b5016537 100644
 --- a/src/lightpanda.zig
 +++ b/src/lightpanda.zig
 @@ -66,6 +66,9 @@ pub const actions = @import("browser/actions.zig");
@@ -2879,7 +2885,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
      dump: dump.Opts,
      dump_mode: ?Config.DumpFormat = null,
      /// Dump only the first match instead of the document.
-@@ -178,10 +184,69 @@ pub const FetchOpts = struct {
+@@ -178,10 +184,80 @@ pub const FetchOpts = struct {
      /// Dump a page's `<link rel="alternate" type="text/markdown">` instead of
      /// converting the page, when that link loads as markdown.
      markdown_alternate: bool = false,
@@ -2890,8 +2896,19 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
 +    /// snitchmd: what the matched site rule adds; CLI options take precedence
 +    /// field by field when mapping a rule here.
 +    rule: RuleOpts = .{},
++    /// snitchmd: a single page that ends blocked is fetched again as each of
++    /// `preview_user_agents` (see `fetch`). Every attempt dumps, so this needs
++    /// a writer that discards (snitchmd prints `extract.result` itself).
++    retry_as_preview: bool = false,
  };
  
++/// snitchmd: the link previews of Slack and iMessage. Sites that block the
++/// Safari request often still serve these bots their page.
++const preview_user_agents = [_][]const u8{
++    "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
++    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0",
++};
++
 +/// snitchmd: a site rule's part of a fetch (site_rules.zig). Unlike the CLI
 +/// options it never fails a page: an unmet wait or a missing content element
 +/// falls back to what loaded.
@@ -2949,7 +2966,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
  fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
      return .{
          .reason = .address_bar,
-@@ -190,13 +255,24 @@ fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
+@@ -190,13 +266,24 @@ fn navigateOpts(opts: FetchOpts) Frame.NavigateOpts {
      };
  }
  
@@ -2980,7 +2997,37 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
  }
  
  const markdown_accept = "Accept: text/markdown,text/html;q=0.9,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.7";
-@@ -245,6 +321,12 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -224,7 +311,29 @@ fn remainingMs(timer: std.Io.Timestamp, budget_ms: u32) u32 {
+ /// `wait_script` is still unmet (the `wait_until` phase never raises it: when
+ /// the budget runs out the page is dumped as-is), or `error.Cancelled` if the
+ /// embedder's opt-in `Session.cancel_hook` returned true.
++///
++/// snitchmd: with `retry_as_preview`, a single page that ends blocked
++/// (`looksLikeChallenge`) is fetched again in a fresh session as each preview
++/// User-Agent, and the first attempt without an error wins. When none does,
++/// the Safari attempt's error is returned. A page that is not blocked is
++/// requested once.
+ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: FetchOpts) !void {
++    var blocked = false;
++    fetchAs(app, browser, urls, opts, false, &blocked) catch |err| {
++        if (!opts.retry_as_preview or !blocked) return err;
++        for (preview_user_agents) |agent| {
++            try browser.http_client.setUserAgentOverride(agent);
++            defer browser.http_client.clearUserAgentOverride();
++            fetchAs(app, browser, urls, opts, true, &blocked) catch continue;
++            return;
++        }
++        return err;
++    };
++}
++
++/// `preview`: a link-preview bot runs no challenge, so its blocked answer is
++/// final and not waited out. `blocked` is set when the only page ends blocked.
++fn fetchAs(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: FetchOpts, preview: bool, blocked: *bool) !void {
+     const notification = try Notification.init(app.allocator);
+     defer notification.deinit();
+ 
+@@ -245,6 +354,12 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
      // Stash scripts user want to inject.
      session.inject_scripts = opts.inject_script.items;
  
@@ -2993,14 +3040,14 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
      // One page per url. `PageHandle.frame()` always re-resolves the live frame,
      // so the handles stay valid across navigate / wait. The Runner's wait paths
      // already operate over every live page in the session.
-@@ -306,6 +388,16 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -306,6 +421,16 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
  
      if (resolveWaitUntil(opts)) |wu| {
          try runner.waitForAll(opts.wait_ms, .{ .until = wu });
 +        // snitchmd: `settled` can return on a bot challenge page before its JS passes it.
-+        for (pages.items) |page| {
++        if (!preview) for (pages.items) |page| {
 +            try waitOutChallenge(&runner, page, remainingMs(timer, opts.wait_ms), wu);
-+        }
++        };
 +    }
 +
 +    if (opts.rule.wait_for) |wait_for| {
@@ -3010,7 +3057,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
      }
  
      // One slot per page; the first failure sticks.
-@@ -340,6 +432,26 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -340,6 +465,26 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
          }
      }
  
@@ -3037,7 +3084,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
      var http_error = false;
      for (pages.items, errors) |page, *err| {
          const frame = page.frame() orelse {
-@@ -351,7 +463,7 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+@@ -351,9 +496,10 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
          if (err.* == null) {
              err.* = frame._last_navigate_error;
          }
@@ -3045,8 +3092,11 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
 +        if (markdown.isServedMarkdown(frame.document.getContentType(), plainMarkdown(opts)) and acceptsMarkdown(opts)) {
              log.info(.app, "markdown served", .{ .url = frame.url });
          }
++        if (pages.items.len == 1) blocked.* = looksLikeChallenge(frame);
          if (err.* == null) {
-@@ -409,6 +521,35 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
+             if (frame._bot_challenge) |challenge| {
+                 log.warn(.app, "bot challenge", .{
+@@ -409,6 +555,35 @@ pub fn fetch(app: *App, browser: *Browser, urls: []const [:0]const u8, opts: Fet
  /// same cookies, robots and proxy) and swaps it in for the page when it loads
  /// as markdown, marking it in `followed`. Otherwise the page is kept and
  /// converted as usual.
@@ -3082,7 +3132,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
  fn followMarkdownAlternates(session: *Session, pages: []Session.PageHandle, errors: []const ?anyerror, timeout_ms: u32, followed: []bool) !void {
      const arena = session.arena.allocator();
      const alternates = try arena.alloc(?Session.PageHandle, pages.len);
-@@ -521,7 +662,7 @@ const Binary = union(enum) {
+@@ -521,7 +696,7 @@ const Binary = union(enum) {
  };
  
  fn prepareBinary(arena: std.mem.Allocator, frame: *Frame, opts: FetchOpts) !Binary {
@@ -3091,7 +3141,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
      return switch (opts.dump_mode.?) {
          .png => .{ .png = try screenshot.preparePng(arena, state, pngOpts(frame), frame) },
          .pdf => .{ .pdf = try pdf.prepare(arena, state, .{}, frame) },
-@@ -533,11 +674,63 @@ fn pngOpts(frame: *Frame) screenshot.Opts {
+@@ -533,11 +708,63 @@ fn pngOpts(frame: *Frame) screenshot.Opts {
      return .fromViewport(frame.page.getViewport(), true);
  }
  
@@ -3159,7 +3209,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
  }
  
  fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Frame, alternate: bool, writer: *std.Io.Writer) !void {
-@@ -546,10 +739,19 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
+@@ -546,10 +773,19 @@ fn dumpContent(app: *App, mode: Config.DumpFormat, opts: FetchOpts, frame: *Fram
      }
      var arena: std.heap.ArenaAllocator = .init(app.allocator);
      defer arena.deinit();
@@ -3181,7 +3231,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
          .png => {
              _ = try screenshot.png(arena.allocator(), state, pngOpts(frame), writer, frame);
          },
-@@ -585,6 +787,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
+@@ -585,6 +821,22 @@ pub fn checkVersion(allocator: std.mem.Allocator, config: *const Config) !void {
  
  // Writes a single page's result object. Framing (the enclosing array and any
  // separators / trailing newline) is the caller's responsibility.
@@ -3204,7 +3254,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
  fn writeJsonEnvelope(writer: *std.Io.Writer, frame: ?*Frame, dump_mode: ?Config.DumpFormat, content: anytype, err: ?anyerror) !void {
      const meta: ?Frame.HttpMetadata = if (frame) |f| f.httpMetadata() else null;
      try std.json.Stringify.value(.{
-@@ -835,16 +1053,24 @@ test "fetch: followMarkdownAlternates swaps in a page's markdown alternate" {
+@@ -835,16 +1087,24 @@ test "fetch: followMarkdownAlternates swaps in a page's markdown alternate" {
      try testing.expectString(@embedFile("browser/tests/markdown_source.txt"), aw.written());
  }
  
@@ -3232,7 +3282,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
      var runner = session.runner(.{});
      try runner.waitForAll(2000, .{ .until = .load });
  
-@@ -854,12 +1080,1370 @@ test "fetch: a markdown dump asks the server for markdown" {
+@@ -854,12 +1114,1414 @@ test "fetch: a markdown dump asks the server for markdown" {
  
      aw.clearRetainingCapacity();
      try dumpContent(testing.test_app, .markdown, .{ .dump = .{} }, not_asked.frame().?, false, &aw.writer);
@@ -3755,6 +3805,50 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
 +    // so a running worker would pass it here.
 +    try waitOutChallenge(&runner, page, 600, .load);
 +    try testing.expectEqual(.anubis, page.frame().?._bot_challenge.?);
++}
++
++test "fetch: a blocked page is fetched again as the link previews until one gets through" {
++    // Each /preview/<token> page answers 403 to a User-Agent without the token.
++    const Case = struct { url: [:0]const u8, retry: bool, passes: bool, requests: u32 };
++    const cases = [_]Case{
++        .{ .url = "http://127.0.0.1:9582/preview/Slackbot-LinkExpanding", .retry = true, .passes = true, .requests = 2 },
++        .{ .url = "http://127.0.0.1:9582/preview/facebookexternalhit", .retry = true, .passes = true, .requests = 3 },
++        .{ .url = "http://127.0.0.1:9582/preview/nobody", .retry = true, .passes = false, .requests = 3 },
++        .{ .url = "http://127.0.0.1:9582/preview/facebookexternalhit", .retry = false, .passes = false, .requests = 1 },
++        .{ .url = "http://127.0.0.1:9582/preview/open", .retry = true, .passes = true, .requests = 1 },
++    };
++
++    var browser: Browser = undefined;
++    try browser.init(testing.test_app, .{});
++    defer browser.deinit();
++
++    for (cases) |case| {
++        // fetch logs "page http error" for each blocked attempt.
++        for (0..case.requests - @intFromBool(case.passes)) |_| testing.expectLog(&.{.app});
++        test_routes.preview_requests.store(0, .release);
++        // As snitchmd runs it (main.zig).
++        var result: trafilatura.Result = .{ .allocator = testing.arena_allocator };
++        var discard = std.Io.Writer.Discarding.init(&.{});
++        const opts: FetchOpts = .{
++            .wait_ms = 500,
++            .dump = .{},
++            .dump_mode = .markdown,
++            .writer = &discard.writer,
++            .extract = .{ .result = &result },
++            .fail_on_http_error = true,
++            .retry_as_preview = case.retry,
++        };
++        const fetched = fetch(testing.test_app, &browser, &.{case.url}, opts);
++        if (case.passes) {
++            try fetched;
++            try testing.expect(std.mem.indexOf(u8, result.markdown, "The requested content") != null);
++        } else {
++            // The Safari attempt's error, as without the retry.
++            try testing.expectError(error.HttpError, fetched);
++        }
++        try testing.expectEqual(case.requests, test_routes.preview_requests.load(.acquire));
++        try testing.expectEqual(null, browser.http_client.user_agent_override);
++    }
 +}
 +
 +/// The session fields fetch sets from `--load-resources`, swapped in by a test
@@ -4606,7 +4700,7 @@ index 5dfe5aa7084c74884fda8263fb6d724e188fad82..376892d2de1a5f73bdc9e72d2e3a363d
  
  test "fetch: followMarkdownAlternates keeps a page that failed" {
 diff --git a/src/main.zig b/src/main.zig
-index 68a3ba101ec9cc7d82523636dce6dd05ef9cd8da..c93858947e8e4aa86f12fa5eeae1f5ed3b80b071 100644
+index 68a3ba101ec9cc7d82523636dce6dd05ef9cd8da..c64bf3895f21a6c096cf961d67f242fe4b14d732 100644
 --- a/src/main.zig
 +++ b/src/main.zig
 @@ -24,6 +24,7 @@ const log = lp.log;
@@ -4664,7 +4758,7 @@ index 68a3ba101ec9cc7d82523636dce6dd05ef9cd8da..c93858947e8e4aa86f12fa5eeae1f5ed
                  .json = opts.json,
              };
  
-@@ -230,6 +241,26 @@ fn run(allocator: Allocator, main_arena: Allocator, proc_args: std.process.Args)
+@@ -230,6 +241,27 @@ fn run(allocator: Allocator, main_arena: Allocator, proc_args: std.process.Args)
                  fetch_opts.writer = &writer.interface;
              }
  
@@ -4686,12 +4780,13 @@ index 68a3ba101ec9cc7d82523636dce6dd05ef9cd8da..c93858947e8e4aa86f12fa5eeae1f5ed
 +                fetch_opts.extract.result = &result;
 +                // An error page (status 400+) is an error, not a result to cache.
 +                fetch_opts.fail_on_http_error = true;
++                fetch_opts.retry_as_preview = !opts.no_preview_retry;
 +            }
 +
              // Browser owns a V8 isolate, which has thread affinity — it must
              // be init/used/deinit on the same thread (fetchThread, below). So
              // we can't treat Browser like the above serve path treats Server.
-@@ -244,7 +275,11 @@ fn run(allocator: Allocator, main_arena: Allocator, proc_args: std.process.Args)
+@@ -244,7 +276,11 @@ fn run(allocator: Allocator, main_arena: Allocator, proc_args: std.process.Args)
              var fetch_err: ?anyerror = null;
              var worker_thread = try std.Thread.spawn(.{}, fetchThread, .{ app, &ft, urls, fetch_opts, &fetch_err });
              worker_thread.join();
@@ -10456,10 +10551,10 @@ index 3a7a9583e8b36c7423cbbdc77e9c8a9d7974da9f..5e873f35fab704bc0204df47bc671e04
  
  pub const Telemetry = TelemetryT(@import("lightpanda.zig"));
 diff --git a/src/test_routes.zig b/src/test_routes.zig
-index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..9d1d5b2a086225a2ddb6a68c631e8f3f3d0ef636 100644
+index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..4f40c45d2693f1a46a211a27e4c2096585a1b8c8 100644
 --- a/src/test_routes.zig
 +++ b/src/test_routes.zig
-@@ -37,6 +37,20 @@ var sse_reconnect_hits = std.atomic.Value(usize).init(0);
+@@ -37,6 +37,23 @@ var sse_reconnect_hits = std.atomic.Value(usize).init(0);
  // tells the challenge (first request) from the retry (second).
  var auth_proxy_challenged = std.atomic.Value(bool).init(false);
  
@@ -10477,10 +10572,13 @@ index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..9d1d5b2a086225a2ddb6a68c631e8f3f
 +    \\</script>
 +;
 +
++/// snitchmd: requests to /preview/*, so a test can count a fetch's attempts.
++pub var preview_requests = std.atomic.Value(u32).init(0);
++
  /// A `/src/browser/tests/` load with `held=1` in its query waits while this is
  /// set, so a test can keep a load in flight exactly as long as it needs.
  pub var hold_loads = std.atomic.Value(bool).init(false);
-@@ -401,6 +415,106 @@ pub fn handle(req: *std.http.Server.Request) !void {
+@@ -401,6 +418,106 @@ pub fn handle(req: *std.http.Server.Request) !void {
          });
      }
  
@@ -10587,7 +10685,7 @@ index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..9d1d5b2a086225a2ddb6a68c631e8f3f
      if (std.mem.eql(u8, path, "/redirect-target")) {
          return req.respond("<!DOCTYPE html><title>landed</title>", .{
              .extra_headers = &.{
-@@ -548,6 +662,71 @@ pub fn handle(req: *std.http.Server.Request) !void {
+@@ -548,6 +665,87 @@ pub fn handle(req: *std.http.Server.Request) !void {
          });
      }
  
@@ -10642,6 +10740,22 @@ index c6c2d5366f94ef9ab635f39ff7e73b5e3f1acd29..9d1d5b2a086225a2ddb6a68c631e8f3f
 +
 +    if (std.mem.eql(u8, path, "/challenge/anubis/stuck")) {
 +        return req.respond(anubis_html, .{
++            .extra_headers = &.{
++                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
++            },
++        });
++    }
++
++    // snitchmd: /preview/<bot> answers 403 to every User-Agent without the
++    // bot's token; /preview/open answers everyone.
++    if (std.mem.startsWith(u8, path, "/preview/")) {
++        _ = preview_requests.fetchAdd(1, .acq_rel);
++        const token = path["/preview/".len..];
++        // Past the request line, which holds the token too.
++        const headers = req.head_buffer[std.mem.indexOfScalar(u8, req.head_buffer, '\n') orelse 0 ..];
++        const served = std.mem.eql(u8, token, "open") or std.mem.indexOf(u8, headers, token) != null;
++        return req.respond(if (served) "<title>Served</title><article><h1>Served</h1><p>The requested content of the page, long enough for the extractor to keep it as the main text of an article.</p></article>" else "<title>Blocked</title><p>Access denied</p>", .{
++            .status = if (served) .ok else .forbidden,
 +            .extra_headers = &.{
 +                .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
 +            },
